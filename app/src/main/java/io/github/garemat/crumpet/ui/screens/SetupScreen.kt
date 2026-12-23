@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.ui.AppViewModel
+import io.github.garemat.crumpet.ui.components.AssistantCard
 import io.github.garemat.crumpet.ui.theme.Bg3
 import io.github.garemat.crumpet.ui.theme.Brass
 import io.github.garemat.crumpet.ui.theme.Cream
@@ -95,6 +96,11 @@ fun SetupScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = Color(0xFF22170C)),
             ) { Text("Save & connect") }
         }
+
+        Spacer(Modifier.height(22.dp))
+        Eyebrow("Talk to Crumpet")
+        Spacer(Modifier.height(10.dp))
+        SoftCard { AssistantCard() }
 
         Spacer(Modifier.height(22.dp))
         Eyebrow("Permissions")

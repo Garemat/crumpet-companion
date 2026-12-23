@@ -119,6 +119,7 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
         embWindow.forEach { it.fill(0f) }
         melFrames = 0
         embCount = 0
+        deafFor = 0  // a finished conversation shouldn't cost another 2 s of deafness
     }
 
     fun close() {

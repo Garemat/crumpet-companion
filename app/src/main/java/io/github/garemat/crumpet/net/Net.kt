@@ -236,9 +236,10 @@ object Net {
      *  the response returns right after STT and the tts id plays live via streamTts.
      *  An old brain ignores the query and answers the blocking WAV shape — VoiceResult
      *  tells them apart, so the caller degrades transparently. */
-    suspend fun voice(base: String, token: String, wav: ByteArray, stream: Boolean = false): VoiceResult {
+    suspend fun voice(base: String, token: String, wav: ByteArray, stream: Boolean = false,
+                      screen: String = ""): VoiceResult {
         if (base.isBlank()) return VoiceResult(false, error = "Not paired.")
-        val url = if (stream) "$base/voice?stream=pcm" else "$base/voice"
+        val url = if (stream) "$base/voice?stream=pcm" + (if (screen.isEmpty()) "" else "&screen=$screen") else "$base/voice"
         return client.post(url) {
             // STT + a full brain turn + TTS — same generous window as /attach.
             timeout {
@@ -251,6 +252,19 @@ object Net {
             setBody(wav)
         }.body()
     }
+
+    /** The screenshot a voice turn asked for ([VoiceResult.needScreen]); answers like [voice]. */
+    suspend fun voiceScreen(base: String, token: String, id: String, jpeg: ByteArray): VoiceResult =
+        client.post("$base/voice/screen/$id") {
+            timeout {
+                requestTimeoutMillis = 60_000
+                socketTimeoutMillis = 60_000
+                connectTimeoutMillis = 30_000
+            }
+            header("X-Crumpet-Token", token)
+            contentType(ContentType("image", "jpeg"))
+            setBody(jpeg)
+        }.body()
 
     /** The synthesized reply is ephemeral on the brain (5-min TTL) — fetch it promptly. */
     suspend fun fetchTts(base: String, token: String, id: String): ByteArray =

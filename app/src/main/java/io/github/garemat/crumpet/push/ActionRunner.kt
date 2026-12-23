@@ -8,6 +8,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Process
 import android.view.KeyEvent
+import io.github.garemat.crumpet.assist.CrumpetSession
 import io.github.garemat.crumpet.data.InFrame
 
 /** The device-action verb table — the AUTHORITATIVE allowlist (car-mode.md threat model).
@@ -64,6 +65,7 @@ object ActionRunner {
     }
 
     private fun appVisible(ctx: Context): Boolean {
+        if (CrumpetSession.showing) return true  // the assistant overlay counts, over any app
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         return am.runningAppProcesses?.any {
             it.pid == Process.myPid() &&

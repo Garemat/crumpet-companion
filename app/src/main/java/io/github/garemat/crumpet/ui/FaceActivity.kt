@@ -21,12 +21,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.garemat.crumpet.R
-import io.github.garemat.crumpet.audio.HandsFreeLoop
+import io.github.garemat.crumpet.assist.Ear
 import io.github.garemat.crumpet.audio.VoiceSession
 import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -35,8 +34,8 @@ import kotlinx.coroutines.launch
  *  the desk shells use), fed live by the state WS. Leaving the app drops it into native
  *  picture-in-picture — Crumpet floats over Maps/whatever, with a PiP mic action driving
  *  the shared [VoiceSession] — and a tap expands him back. While the face is on screen it
- *  also runs the on-device "hey crumpet" wake word ([HandsFreeLoop]) so you can talk to it
- *  hands-free; the mic is only ever open here, never in the background. Design: car-mode.md. */
+ *  also holds the on-device "hey crumpet" wake word open ([Ear]) so you can talk to it
+ *  hands-free, whether or not always-listening is on. Design: car-mode.md. */
 class FaceActivity : ComponentActivity() {
 
     companion object {
@@ -44,15 +43,10 @@ class FaceActivity : ComponentActivity() {
         // The brain's state WS (GATEWAY_WS_PORT default). The face page connects itself
         // via its ?ws=…&token=… params; auth is the device's GATEWAY_WS_TOKENS entry.
         private const val STATE_WS_PORT = 8800
-        // Bounded auto-recovery: a transient mic error restarts the ear rather than needing a
-        // trip out of full-screen; a hard failure (mic held) exhausts this and surfaces once.
-        private const val MAX_HANDSFREE_RESTARTS = 3
     }
 
     private var web: WebView? = null
-    private var handsFree: HandsFreeLoop? = null
     private var handsFreeJob: kotlinx.coroutines.Job? = null
-    private var handsFreeRestarts = 0
 
     private val ptt = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -105,20 +99,17 @@ class FaceActivity : ComponentActivity() {
         }
     }
 
-    /** "Hey crumpet" is only ever listened for while the face is on screen — that's the
-     *  battery deal (no background mic service). onStart wires it up if the mic's granted,
-     *  else asks once; onStop tears it down. */
+    /** Hold the ear open while the face is up. onStart calls this if the mic's granted, else
+     *  asks once; onStop lets go (background listening, if on, carries on by itself). */
     private fun startHandsFree() {
-        if (handsFree != null) return
-        val loop = HandsFreeLoop(applicationContext)
-        handsFree = loop
-        loop.start()
+        if (handsFreeJob != null) return
+        Ear.hold(applicationContext, Ear.Holder.Face)
         handsFreeJob = lifecycleScope.launch {
             // Drive THIS phone's face from its own turn state — instant and accurate, so it
             // leaves "listening" the moment capture ends instead of waiting on a brain frame
             // (which lagged behind STT — the "stays listening" the field report flagged).
             launch {
-                combine(loop.listening, VoiceSession.state) { listening, st ->
+                combine(Ear.listening, VoiceSession.state) { listening, st ->
                     when {
                         listening -> "listening"
                         st == VoiceState.Thinking -> "thinking"
@@ -132,26 +123,10 @@ class FaceActivity : ComponentActivity() {
                 }
             }
             launch {
-                // The ear stopping unexpectedly (a mic read error mid-session) shouldn't need a
-                // trip out and back to full-screen. Restart it a few times; only surface the
-                // Toast once the budget's spent (or it's a hard failure like the mic being held).
-                loop.error.collect { msg ->
-                    if (msg == null) return@collect
-                    if (handsFreeRestarts < MAX_HANDSFREE_RESTARTS) {
-                        handsFreeRestarts++
-                        // Restart from the OUTER scope — stopHandsFree cancels this very
-                        // (loop-bound) job, so the restart must not live inside it.
-                        lifecycleScope.launch {
-                            delay(500)
-                            stopHandsFree()
-                            startHandsFree()
-                        }
-                    } else {
-                        android.widget.Toast.makeText(
-                            this@FaceActivity, "Hands-free off: $msg",
-                            android.widget.Toast.LENGTH_LONG,
-                        ).show()
-                    }
+                Ear.problem.collect { msg ->
+                    if (msg != null) android.widget.Toast.makeText(
+                        this@FaceActivity, "Hands-free off: $msg", android.widget.Toast.LENGTH_LONG,
+                    ).show()
                 }
             }
         }
@@ -160,8 +135,7 @@ class FaceActivity : ComponentActivity() {
     private fun stopHandsFree() {
         handsFreeJob?.cancel()
         handsFreeJob = null
-        handsFree?.stop()
-        handsFree = null
+        Ear.release(Ear.Holder.Face)
     }
 
     /** Auto-enter on API 31+; onUserLeaveHint covers older devices. */
@@ -190,7 +164,6 @@ class FaceActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Net.engaged(true)
-        handsFreeRestarts = 0  // fresh restart budget each time the face comes up
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
             == android.content.pm.PackageManager.PERMISSION_GRANTED
         ) startHandsFree()
@@ -199,7 +172,7 @@ class FaceActivity : ComponentActivity() {
 
     override fun onStop() {
         Net.engaged(false)
-        stopHandsFree()  // mic released the moment the face leaves the screen
+        stopHandsFree()
         super.onStop()
     }
 
