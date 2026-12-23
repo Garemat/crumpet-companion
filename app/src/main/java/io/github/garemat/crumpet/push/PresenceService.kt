@@ -54,7 +54,7 @@ class PresenceService : Service() {
         ensureChannels(this)
         ServiceCompat.startForeground(
             this, ONGOING_ID, ongoingNotification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
         )
         if (!callbackRegistered) {
             runCatching {

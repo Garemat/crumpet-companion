@@ -1,6 +1,7 @@
 package io.github.garemat.crumpet.audio
 
 import android.content.Context
+import io.github.garemat.crumpet.assist.ScreenShare
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -95,6 +96,7 @@ object VoiceSession {
      *  actually holds speech; the loop's endpointing guarantees that. */
     fun sendWav(context: Context, wav: ByteArray) {
         if (_state.value != VoiceState.Idle) return
+        _note.value = null
         _endConversation = true                 // pessimistic until a turn completes cleanly
         _state.value = VoiceState.Thinking      // set here (sync) so a waiting loop sees non-Idle at once
         turnJob = scope.launch { turn(context.applicationContext, wav) }
@@ -107,7 +109,13 @@ object VoiceSession {
         // flagged. `adb logcat -s VoiceTiming` shows the whole chain across both halves.
         val t0 = android.os.SystemClock.elapsedRealtime()
         val result = runCatching {
-            withContext(Dispatchers.IO) { Net.voice(base, tok, wav, stream = true) }
+            withContext(Dispatchers.IO) { 
+                val r = Net.voice(base, tok, wav, stream = true, screen = ScreenShare.status())
+                // The brain heard a question about the screen: only now does the screenshot leave.
+                r.needScreen?.let { id ->
+                    Net.voiceScreen(base, tok, id, ScreenShare.jpeg() ?: error("the screenshot is gone"))
+                } ?: r
+            }
         }.getOrElse { e ->
             // A deliberate interrupt() — die quietly, never surface a note for it.
             // (runCatching swallows CancellationException; rethrowing keeps the

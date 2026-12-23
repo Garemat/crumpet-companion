@@ -77,6 +77,16 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
   16kHz mono PCM16; `audio/TtsPlayer.kt` (MediaPlayer, whole WAV) stays for the legacy path.
   The state machine is the app-scoped `audio/VoiceSession.kt` — chat mic and the face PiP action
   share it. Design: `docs/backlog/car-mode.md` in the Crumpet repo.
+- **Phone assistant** (`assist/`): `CrumpetInteractionService` is the app Android binds as the default assistant;
+  `CrumpetSession` is the overlay pill. `Ear` owns the ONE mic loop (`HandsFreeLoop`) and runs it while the background
+  service, the face or the overlay holds it; never create a second loop. `ListenService` (type `microphone`) is 24/7
+  listening; one pref drives the settings switch, notification action and quick tile. A dead or muted mic reads as exact
+  zeros: the loop reopens itself after every turn and restarts with backoff.
+- **Screen:** `ScreenShare` holds the assistant screenshot in memory. `/voice?screen=1|blocked` only OFFERS it; it is sent
+  to `POST /voice/screen/<id>` when the brain answers `need_screen`. `ScreenPolicy` blocks money/password/health apps
+  and sites, an unidentifiable app counts as blocked, and nothing is captured over the lock screen. Keep it that way.
+- **Test builds** (debug) install as "Crumpet Test" beside the released app. Merging to main releases to the phone, so try
+  changes on the emulator first: Crumpet repo, `docs/backlog/assistant-mode.md`.
 - Full-screen face (`ui/FaceActivity.kt`): a WebView on the brain's `GET /face` (the same
   animated face the desk shells use), state-fed by the gateway WS on port 8800 via the page's
   `?ws=host:8800/ws&token=…` params — the phone needs its own entry in the brain's

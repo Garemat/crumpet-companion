@@ -54,6 +54,11 @@ android {
     }
 
     buildTypes {
+        // Test builds install alongside the released app, and also run on the PC's emulator.
+        debug {
+            applicationIdSuffix = ".test"
+            ndk { abiFilters += "x86_64" }
+        }
         release {
             isMinifyEnabled = false
             // Signed only when the keystore env is present (the release workflow); local

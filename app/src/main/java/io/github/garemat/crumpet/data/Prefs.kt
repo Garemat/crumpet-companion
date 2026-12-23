@@ -1,6 +1,7 @@
 package io.github.garemat.crumpet.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -26,11 +27,14 @@ class Prefs(private val context: Context) {
     private val CAL_SYNCED = longPreferencesKey("cal_synced")      // epoch millis of the last good sync
     private val CAL_OUTBOX = stringPreferencesKey("cal_outbox")    // JSON list of CalMutation (unsent writes)
     private val CAL_NOTE = stringPreferencesKey("cal_note")        // last sync problem, "" when fine
+    private val ALWAYS_LISTEN = booleanPreferencesKey("always_listen")
     private val json = Json { ignoreUnknownKeys = true }
 
     val serverUrl: Flow<String> = context.dataStore.data.map { it[URL] ?: "" }
     val token: Flow<String> = context.dataStore.data.map { it[TOKEN] ?: "" }
     val ghToken: Flow<String> = context.dataStore.data.map { it[GH_TOKEN] ?: "" }
+    /** Listen for the wake word around the clock (assist/ListenService). */
+    val alwaysListen: Flow<Boolean> = context.dataStore.data.map { it[ALWAYS_LISTEN] ?: false }
     val watermark: Flow<Long> = context.dataStore.data.map { it[WATERMARK] ?: 0L }
 
     suspend fun setPairing(url: String, token: String) {
@@ -39,6 +43,10 @@ class Prefs(private val context: Context) {
 
     suspend fun setGhToken(value: String) {
         context.dataStore.edit { it[GH_TOKEN] = value.trim() }
+    }
+
+    suspend fun setAlwaysListen(on: Boolean) {
+        context.dataStore.edit { it[ALWAYS_LISTEN] = on }
     }
 
     suspend fun setWatermark(epochMillis: Long) {

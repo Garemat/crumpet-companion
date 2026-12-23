@@ -1,0 +1,4 @@
+<resources>
+    <!-- Test builds install next to the real app, so say which is which. -->
+    <string name="app_name">Crumpet Test</string>
+</resources>

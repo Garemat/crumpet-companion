@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Plain HTTP is allowed ONLY to the WireGuard tunnel (the brain) — the tunnel already
+         encrypts it. Everything else (e.g. GitHub update checks) stays HTTPS, system-CA only. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">10.99.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain> <!-- the emulator's name for this PC; test builds only -->
+    </domain-config>
+    <!-- The Caddy TLS edge (`https://crumpet/app/…`) is signed by Caddy's INTERNAL CA, whose
+         root is installed on the phone as a USER certificate. Android trusts user certs only
+         when the app opts in — scoped to this one hostname; everything else stays system-CA. -->
+    <domain-config>
+        <domain includeSubdomains="false">crumpet</domain>
+        <trust-anchors>
+            <certificates src="user" />
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>
