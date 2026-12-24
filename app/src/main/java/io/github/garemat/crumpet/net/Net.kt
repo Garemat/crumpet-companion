@@ -98,6 +98,17 @@ object Net {
         return resp.body()
     }
 
+    /** The answer to a "notifications" action: what's in the shade, for the brain that asked. */
+    suspend fun postNotifications(
+        base: String, token: String, id: String, answer: io.github.garemat.crumpet.notify.NotificationAnswer,
+    ) {
+        client.post("$base/notifications/$id") {
+            header("X-Crumpet-Token", token)
+            contentType(ContentType.Application.Json)
+            setBody(answer)
+        }
+    }
+
     // ---- calendar (brain-mediated CalDAV; crumpet docs/backlog/calendar.md phase 2) ----
     // The write calls speak the brain's outbox contract: 200 → done, 400 → the brain
     // PERMANENTLY rejected it (return the reason; the caller drops the mutation), anything

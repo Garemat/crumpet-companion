@@ -1,5 +1,7 @@
 package io.github.garemat.crumpet.push
 
+import io.github.garemat.crumpet.notify.NotificationReader
+import android.util.Log
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -114,6 +116,13 @@ class PresenceService : Service() {
                     // collector and delay pushes/files behind it.
                     frame.type == "action" -> frame.actionId?.let { id ->
                         scope.launch {
+                            // "What have I missed?" is answered with data, not an ack.
+                            if (frame.verb == "notifications") {
+                                runCatching {
+                                    Net.postNotifications(base, token, id, NotificationReader.read(applicationContext))
+                                }.onFailure { Log.w("PresenceService", "notifications not sent", it) }
+                                return@launch
+                            }
                             val ok = runCatching { ActionRunner.run(applicationContext, frame) }
                                 .getOrDefault(false)
                             Net.ackAction(id, ok)

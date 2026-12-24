@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -28,6 +29,8 @@ class Prefs(private val context: Context) {
     private val CAL_OUTBOX = stringPreferencesKey("cal_outbox")    // JSON list of CalMutation (unsent writes)
     private val CAL_NOTE = stringPreferencesKey("cal_note")        // last sync problem, "" when fine
     private val ALWAYS_LISTEN = booleanPreferencesKey("always_listen")
+    private val NOTIF_APPS = stringSetPreferencesKey("notification_apps")
+    private val NOTIF_LOCKED = booleanPreferencesKey("notifications_while_locked")
     private val json = Json { ignoreUnknownKeys = true }
 
     val serverUrl: Flow<String> = context.dataStore.data.map { it[URL] ?: "" }
@@ -35,6 +38,9 @@ class Prefs(private val context: Context) {
     val ghToken: Flow<String> = context.dataStore.data.map { it[GH_TOKEN] ?: "" }
     /** Listen for the wake word around the clock (assist/ListenService). */
     val alwaysListen: Flow<Boolean> = context.dataStore.data.map { it[ALWAYS_LISTEN] ?: false }
+    /** Packages "what have I missed?" may read (notify/NotificationReader). None until picked. */
+    val notificationApps: Flow<Set<String>> = context.dataStore.data.map { it[NOTIF_APPS] ?: emptySet() }
+    val notificationsWhileLocked: Flow<Boolean> = context.dataStore.data.map { it[NOTIF_LOCKED] ?: false }
     val watermark: Flow<Long> = context.dataStore.data.map { it[WATERMARK] ?: 0L }
 
     suspend fun setPairing(url: String, token: String) {
@@ -47,6 +53,17 @@ class Prefs(private val context: Context) {
 
     suspend fun setAlwaysListen(on: Boolean) {
         context.dataStore.edit { it[ALWAYS_LISTEN] = on }
+    }
+
+    suspend fun setNotificationApp(pkg: String, on: Boolean) {
+        context.dataStore.edit { p ->
+            val now = p[NOTIF_APPS] ?: emptySet()
+            p[NOTIF_APPS] = if (on) now + pkg else now - pkg
+        }
+    }
+
+    suspend fun setNotificationsWhileLocked(on: Boolean) {
+        context.dataStore.edit { it[NOTIF_LOCKED] = on }
     }
 
     suspend fun setWatermark(epochMillis: Long) {
