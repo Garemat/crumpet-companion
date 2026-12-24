@@ -107,12 +107,15 @@ object ScreenPolicy {
         "vanguard", "hargreaves", "wallet", "walletnfcrel", "bitwarden", "vaultwarden", "onepassword", "1password",
         "agilebits", "lastpass", "dashlane", "keepass", "keepassdroid", "protonpass", "authenticator",
         "authy", "aegis", "nhs", "nhsapp",
+        // Apps whose package doesn't carry their name: Monzo, Lloyds/Halifax/Bank of Scotland, Curve, 2FAS, Keeper, Cash App
+        "getmondo", "grppl", "imaginecurve", "twofasapp", "callpod", "squareup",
+        "virginmoney", "nutmeg", "enpass", "nordpass",
     )
     private val CONTAINS = PARTS.filter { it.length >= 6 || it == "bank" || it == "monzo" || it == "aegis" }
 
     fun isBlocked(source: String): Boolean {
         val s = source.lowercase()
-        if (s.startsWith("proton.android.pass") || s == "pass.proton.me") return true
+        if (s.startsWith("proton.android.pass") || s == "pass.proton.me" || s.startsWith("io.ente.auth")) return true
         return s.split('.', '_', '-').any { it in PARTS } || CONTAINS.any { it in s }
     }
 }
