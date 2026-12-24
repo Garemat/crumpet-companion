@@ -65,6 +65,16 @@ object PresenceCheck {
         }
     }
 
+    /** Why presence can't work right now, in words, or null if nothing is in its way. It used to stop
+     *  silently for weeks: the settings screens show this. */
+    fun problem(paused: Boolean, places: Int, fine: Boolean, background: Boolean): String? = when {
+        paused -> "Paused, so Crumpet doesn't know where you are"
+        places == 0 -> "Not working: no places saved on this phone"
+        !fine -> "Not working: location permission is off"
+        !background -> "Only works while the app is open: allow location all the time"
+        else -> null
+    }
+
     /** Haversine distance in metres. */
     fun distanceM(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
         val r = 6_371_000.0

@@ -145,9 +145,11 @@ fun SetupScreen(
             Text("Places & presence", color = Cream, style = MaterialTheme.typography.titleMedium)
             Text(
                 "Geofence your own places (Home/Office/Gym) so Crumpet knows where you are — " +
-                    "labels only, coordinates never leave the phone",
+                    "labels only, coordinates never leave the phone. At a place called Gym he's your trainer.",
                 color = Faint, fontSize = 11.sp,
             )
+            Spacer(Modifier.height(8.dp))
+            PresenceStatus()
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = onOpenPlaces, modifier = Modifier.fillMaxWidth()) {
                 Text("Manage places", color = Jade)

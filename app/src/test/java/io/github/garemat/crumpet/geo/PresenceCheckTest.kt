@@ -84,4 +84,15 @@ class PresenceCheckTest {
         val out = PresenceCheck.classify(listOf(home, office), "", fix(home.lat, home.lng), null, at)
         assertEquals("Home", out.label)
     }
+
+    @Test
+    fun `says why it can't work`() {
+        fun p(paused: Boolean = false, places: Int = 1, fine: Boolean = true, bg: Boolean = true) =
+            PresenceCheck.problem(paused, places, fine, bg)
+        assertEquals(null, p())
+        assertTrue(p(places = 0)!!.contains("no places"))
+        assertTrue(p(fine = false, bg = false)!!.contains("permission is off"))
+        assertTrue(p(bg = false)!!.contains("all the time"))
+        assertTrue(p(paused = true)!!.startsWith("Paused"))
+    }
 }

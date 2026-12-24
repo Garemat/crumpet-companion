@@ -57,9 +57,13 @@ class PresenceWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     private suspend fun check(store: PlacesStore) {
         val places = store.places()
+        val clock = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM, HH:mm"))
         if (places.isEmpty() || !hasLocationPermission(applicationContext)) return
         val fix = Locator.currentFix(applicationContext)
-            ?: return  // no fix (indoors, location off) → keep last state
+        if (fix == null) { // indoors, or location is off → keep the last state
+            store.setLastCheck("$clock: couldn't get a location")
+            return
+        }
 
         val last = store.lastLabel()
         val at = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))
@@ -72,6 +76,7 @@ class PresenceWorker(context: Context, params: WorkerParameters) : CoroutineWork
         )
         if (outcome.label != last) store.setLastLabel(outcome.label)
         store.addToOutbox(outcome.events)
+        store.setLastCheck("$clock: ${outcome.label.ifEmpty { "away from your places" }}")
     }
 
     /** Town/city for an away label — on-device only, and entirely optional: a degoogled
