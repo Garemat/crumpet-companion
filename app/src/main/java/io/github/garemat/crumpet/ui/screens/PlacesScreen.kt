@@ -68,13 +68,14 @@ fun PresenceStatus() {
     LifecycleResumeEffect(Unit) { // back from the system's permission screen
         fine = PresenceWorker.hasLocationPermission(context)
         background = PresenceWorker.hasBackgroundPermission(context)
+        PresenceWorker.kick(context)
         onPauseOrDispose { }
     }
     val saved = places ?: return
     val problem = PresenceCheck.problem(paused, saved.size, fine, background)
     Text(
         problem ?: if (last.isBlank()) "Hasn't checked yet" else "Last check $last",
-        color = if (problem != null) Brass else Jade, fontSize = 12.sp,
+        color = if (problem != null || last.contains("couldn't")) Brass else Jade, fontSize = 12.sp,
     )
 }
 

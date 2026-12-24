@@ -3,7 +3,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // Version derives from the latest v* git tag (the release workflow tags before building).
 fun gitVersionName(): String = try {
     val p = ProcessBuilder("git", "describe", "--tags", "--match", "v*", "--abbrev=0")
-        .directory(rootProject.projectDir).redirectErrorStream(true).start()
+        .directory(rootProject.projectDir).redirectErrorStream(true)
+        // A Gradle daemon started by a git hook keeps an empty GIT_DIR, and git then finds no tags.
+        .apply { environment().keys.removeAll { it.startsWith("GIT_") } }
+        .start()
     val out = p.inputStream.bufferedReader().readLine()?.trim() ?: ""
     p.waitFor()
     if (out.startsWith("v")) out.removePrefix("v") else "0.1.0"
