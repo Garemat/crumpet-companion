@@ -162,9 +162,17 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         showing = true
-        ScreenShare.begin(CrumpetInteractionService.isLocked(context))
-        val needed = SHOW_WITH_ASSIST or SHOW_WITH_SCREENSHOT
-        if (userDisabledShowContext and needed != 0) ScreenShare.onSwitchedOff()
+        val locked = CrumpetInteractionService.isLocked(context)
+        ScreenShare.begin(locked)
+        val screen = SHOW_WITH_ASSIST or SHOW_WITH_SCREENSHOT
+        val again = args?.getBoolean(EXTRA_AGAIN) == true
+        if (userDisabledShowContext and screen != 0) ScreenShare.onSwitchedOff()
+        else if (showFlags and screen != screen) {
+            // Android 17 QPR2+ withholds the screen from an assistant that opened itself (our wake
+            // word), unless its app is already visible. The pill makes us visible, so ask once more.
+            if (again || locked) ScreenShare.onNeedsButton() else askAgainOnceVisible()
+        }
+        if (again) return  // the conversation is already under way
         if (!CrumpetInteractionService.hasMic(context)) {
             say("Give me microphone access in the Crumpet app first.")
             closeAfter(4_000)
@@ -194,6 +202,25 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
             val note = VoiceSession.note.value
             if (note != null) { say(note); delay(3_000) }
             hide()
+        }
+    }
+
+    private fun askAgainOnceVisible() {
+        scope.launch {
+            repeat(20) {
+                delay(50)
+                if (pill?.isShown == true) {
+                    delay(150)  // drawn, and known to the window manager
+                    if (showing) show(
+                        Bundle().apply {
+                            putBoolean(CrumpetInteractionService.EXTRA_WAKE, true)
+                            putBoolean(EXTRA_AGAIN, true)
+                        },
+                        SHOW_WITH_ASSIST or SHOW_WITH_SCREENSHOT,
+                    )
+                    return@launch
+                }
+            }
         }
     }
 
@@ -236,6 +263,8 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
     }
 
     companion object {
+        private const val EXTRA_AGAIN = "crumpet.again"
+
         @Volatile var showing = false
             private set
     }
