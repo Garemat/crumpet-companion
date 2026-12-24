@@ -89,6 +89,9 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
   changes on the emulator first: Crumpet repo, `docs/backlog/assistant-mode.md`.
 - **Android 17 QPR2+:** a session the wake word opens gets no screen until our bubble is visible, so `CrumpetSession`
   shows itself and asks again. GrapheneOS drops the assistant on restart; `AssistantLostReceiver` says so.
+- **What have I missed** (`notify/`): `NotificationReader` answers the brain's "notifications" action with what is in the
+  shade right then, from apps the user picked. It collects nothing in advance. `NotificationPolicy` keeps login codes and
+  banking/password apps on the phone. Crumpet repo: `docs/backlog/assistant-mode.md`.
 - Full-screen face (`ui/FaceActivity.kt`): a WebView on the brain's `GET /face` (the same
   animated face the desk shells use), state-fed by the gateway WS on port 8800 via the page's
   `?ws=host:8800/ws&token=…` params — the phone needs its own entry in the brain's
