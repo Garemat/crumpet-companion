@@ -1,8 +1,10 @@
 package io.github.garemat.crumpet.data
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -12,7 +14,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
-private val Context.dataStore by preferencesDataStore(name = "crumpet")
+// A damaged file starts afresh (pair again) rather than crashing the app on every launch.
+private val Context.dataStore by preferencesDataStore(
+    name = "crumpet", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 /** Pairing config + per-type sync watermarks. No brain secrets live here beyond the gateway token. */
 class Prefs(private val context: Context) {

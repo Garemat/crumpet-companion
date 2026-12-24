@@ -4,8 +4,10 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -30,7 +32,9 @@ data class Place(val label: String, val lat: Double, val lng: Double, val radius
 @Serializable
 data class PresenceEvent(val state: String, val label: String, val area: String? = null, val at: String)
 
-private val Context.geoStore by preferencesDataStore(name = "crumpet-geo")
+private val Context.geoStore by preferencesDataStore(
+    name = "crumpet-geo", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 /** Presence state: the encrypted places list, the pause switch, the last known label
  *  (for transition synthesis) and the event outbox (same persisted-outbox model as chat/
