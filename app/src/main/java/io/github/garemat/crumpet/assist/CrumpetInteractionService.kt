@@ -163,6 +163,8 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
         super.onShow(args, showFlags)
         showing = true
         ScreenShare.begin(CrumpetInteractionService.isLocked(context))
+        val needed = SHOW_WITH_ASSIST or SHOW_WITH_SCREENSHOT
+        if (userDisabledShowContext and needed != 0) ScreenShare.onSwitchedOff()
         if (!CrumpetInteractionService.hasMic(context)) {
             say("Give me microphone access in the Crumpet app first.")
             closeAfter(4_000)

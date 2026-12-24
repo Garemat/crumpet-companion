@@ -38,10 +38,21 @@ class ScreenPolicyTest {
         ScreenShare.clear()
     }
 
-    @Test fun unknownAppCountsAsBlocked() = runBlocking {
+    @Test fun saysWhichThingWentWrong() = runBlocking {
+        ScreenShare.begin(locked = false)
+        ScreenShare.onSwitchedOff()
+        assertEquals(ScreenShare.SWITCHED_OFF, ScreenShare.status())
+        ScreenShare.begin(locked = false)
+        ScreenShare.onApp(0, 1, listOf("com.instagram.android"))
+        ScreenShare.onScreenshot(null)
+        assertEquals(ScreenShare.NO_PICTURE, ScreenShare.status())
+        ScreenShare.clear()
+    }
+
+    @Test fun unknownAppIsRefused() = runBlocking {
         ScreenShare.begin(locked = false)
         ScreenShare.onApp(0, 1, emptyList())
-        assertEquals(ScreenShare.BLOCKED, ScreenShare.status())
+        assertEquals(ScreenShare.UNKNOWN, ScreenShare.status())
         assertNull(ScreenShare.jpeg())
         ScreenShare.clear()
     }

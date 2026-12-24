@@ -13,15 +13,21 @@ import kotlinx.coroutines.withTimeoutOrNull
 object ScreenShare {
     const val NONE = ""
     const val AVAILABLE = "1"
-    const val BLOCKED = "blocked"
+    const val BLOCKED = "blocked"          // a money, password or health app
+    const val UNKNOWN = "unknown"          // Android didn't say which app it is, so it's refused too
+    const val NO_PICTURE = "nopicture"     // no screenshot came (the app forbids them, or it failed)
+    const val SWITCHED_OFF = "off"         // the user's Android settings withhold the screen
 
     private const val MAX_EDGE = 1568
     private const val WAIT_MS = 2_000L
 
     private class Capture {
         val shot = CompletableDeferred<Bitmap?>()
-        val blocked = CompletableDeferred<Boolean>()
-        val sources = mutableListOf<String?>()
+        @Volatile var hasShot = false
+        val identified = CompletableDeferred<Boolean>()
+        val sources = mutableListOf<List<String>>()
+        var count = -1
+        var switchedOff = false
     }
 
     @Volatile private var current: Capture? = null
@@ -33,23 +39,43 @@ object ScreenShare {
 
     fun clear() { current = null }
 
-    fun onScreenshot(bitmap: Bitmap?) { current?.shot?.complete(bitmap) }
+    fun onScreenshot(bitmap: Bitmap?) {
+        val c = current ?: return
+        c.hasShot = bitmap != null
+        c.shot.complete(bitmap)
+    }
+
+    /** Android is set not to share the screen with the assistant, so nothing will arrive. */
+    fun onSwitchedOff() { current?.switchedOff = true }
 
     /** One call per visible app (split screen = several). [sources] = its package and any web
-     *  domains shown; an empty list means we can't tell what it is, which counts as blocked. */
+     *  domains shown; an empty list means we can't tell what it is. */
     fun onApp(index: Int, count: Int, sources: List<String>) {
         val c = current ?: return
-        if (sources.isEmpty() || sources.any(ScreenPolicy::isBlocked)) c.blocked.complete(true)
-        c.sources += sources.firstOrNull()
-        if (c.sources.size >= count.coerceAtLeast(1)) c.blocked.complete(false)
+        c.count = count
+        c.sources += sources
+        if (sources.any(ScreenPolicy::isBlocked)) c.identified.complete(false)
+        else if (c.sources.size >= count.coerceAtLeast(1)) c.identified.complete(true)
     }
 
     /** What to tell the brain with a voice turn. */
     suspend fun status(): String {
         val c = current ?: return NONE
-        val ok = withTimeoutOrNull(WAIT_MS) { !c.blocked.await() && c.shot.await() != null } ?: false
-        return if (ok) AVAILABLE else BLOCKED
+        if (c.switchedOff) return SWITCHED_OFF
+        withTimeoutOrNull(WAIT_MS) { c.identified.await(); c.shot.await() }
+        return when {
+            c.sources.any { it.any(ScreenPolicy::isBlocked) } -> BLOCKED
+            !c.identified.isCompleted || c.sources.any { it.isEmpty() } -> UNKNOWN
+            !c.shot.isCompleted || c.shot.await() == null -> NO_PICTURE
+            else -> AVAILABLE
+        }
     }
+
+    /** What Android delivered, for the brain's log when a screenshot is refused. */
+    fun detail(): String = current?.let { c ->
+        val shot = if (!c.shot.isCompleted) "late" else if (c.hasShot) "yes" else "empty"
+        "picture=$shot apps=${c.sources.size}/${c.count} ${c.sources.map { it.take(3) }}"
+    } ?: "no session"
 
     suspend fun jpeg(): ByteArray? {
         val c = current ?: return null

@@ -110,7 +110,10 @@ object VoiceSession {
         val t0 = android.os.SystemClock.elapsedRealtime()
         val result = runCatching {
             withContext(Dispatchers.IO) { 
-                val r = Net.voice(base, tok, wav, stream = true, screen = ScreenShare.status())
+                val screen = ScreenShare.status()
+                val refused = screen != ScreenShare.NONE && screen != ScreenShare.AVAILABLE
+                val r = Net.voice(base, tok, wav, stream = true, screen = screen,
+                    screenDetail = if (refused) ScreenShare.detail() else "")
                 // The brain heard a question about the screen: only now does the screenshot leave.
                 r.needScreen?.let { id ->
                     Net.voiceScreen(base, tok, id, ScreenShare.jpeg() ?: error("the screenshot is gone"))
