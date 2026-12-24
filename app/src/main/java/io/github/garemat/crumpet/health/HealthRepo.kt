@@ -100,8 +100,9 @@ class HealthRepo(private val context: Context) {
      *  Reads only the types whose permission is granted; the rest are skipped (per-type sync). */
     suspend fun recentRecords(days: Int = 30): List<HealthRecord> {
         if (client == null) return emptyList()
-        val since = Instant.now().minus(Duration.ofDays(days.toLong()))
         val until = Instant.now()
+        val firstDay = SyncWindow.firstDay(days, until, zone)
+        val since = SyncWindow.readFrom(firstDay, zone)
         val out = mutableListOf<HealthRecord>()
         val g = granted()
         fun canRead(type: KClass<out Record>) = HealthPermission.getReadPermission(type) in g
@@ -150,7 +151,8 @@ class HealthRepo(private val context: Context) {
                 at = LocalDateTime.ofInstant(r.startTime, zone).format(atFmt),
             )
         }
-        return out
+        // Text dates in year-month-day order sort as dates. Workouts carry no day and are sent one by one.
+        return out.filter { r -> r.day?.let { it >= firstDay.toString() } ?: true }
     }
 
     /** Today's glance for the Home/Health screens. */

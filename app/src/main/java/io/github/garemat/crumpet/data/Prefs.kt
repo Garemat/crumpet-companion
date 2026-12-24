@@ -24,7 +24,8 @@ class Prefs(private val context: Context) {
     private val URL = stringPreferencesKey("server_url")
     private val TOKEN = stringPreferencesKey("token")
     private val GH_TOKEN = stringPreferencesKey("gh_token")  // optional, for self-update on a private repo
-    private val WATERMARK = longPreferencesKey("sync_watermark")  // epoch millis; read HC since this
+    // Epoch millis; read HC since this. Renamed once so every phone re-sends its history: part-day totals had replaced real ones.
+    private val WATERMARK = longPreferencesKey("sync_watermark_whole_days")
     private val SENT_IMAGES = stringPreferencesKey("sent_images")  // JSON list of SentImage (local only)
     private val INBOX_FILES = stringPreferencesKey("inbox_files")  // JSON list of InboxFile (received files)
     private val CHAT_CACHE = stringPreferencesKey("chat_cache")    // JSON list of ChatLine (offline view)
