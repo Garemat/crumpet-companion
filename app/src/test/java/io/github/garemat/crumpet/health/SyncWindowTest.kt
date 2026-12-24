@@ -2,6 +2,9 @@ package io.github.garemat.crumpet.health
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** The catch-up window: never smaller than 30 days, grows with brain downtime, capped. */
 class SyncWindowTest {
@@ -22,9 +25,22 @@ class SyncWindowTest {
     }
 
     @Test
-    fun `never synced or nonsense watermarks fall back to the floor, and it is capped`() {
-        assertEquals(30, SyncWindow.days(0L, now))
+    fun `never synced reads everything, a nonsense watermark the floor, and it is capped`() {
+        assertEquals(365, SyncWindow.days(0L, now))
         assertEquals(30, SyncWindow.days(now + day, now))  // clock went backwards
         assertEquals(365, SyncWindow.days(now - 900 * day, now))
+    }
+
+    @Test
+    fun `the oldest day sent is a whole one, with the night before it`() {
+        val london = ZoneId.of("Europe/London")
+        for (at in listOf("2026-12-24T16:20:00Z", "2026-12-24T00:00:00Z", "2026-12-24T23:59:59Z")) {
+            val first = SyncWindow.firstDay(30, Instant.parse(at), london)
+            assertEquals(LocalDate.of(2026, 11, 24), first)
+            assertEquals(Instant.parse("2026-11-23T00:00:00Z"), SyncWindow.readFrom(first, london))
+        }
+        // Across the clocks changing: still local midnight.
+        val summer = SyncWindow.firstDay(30, Instant.parse("2026-11-10T12:00:00Z"), london)
+        assertEquals(Instant.parse("2026-10-09T23:00:00Z"), SyncWindow.readFrom(summer, london))
     }
 }
