@@ -237,7 +237,7 @@ object Net {
      *  An old brain ignores the query and answers the blocking WAV shape — VoiceResult
      *  tells them apart, so the caller degrades transparently. */
     suspend fun voice(base: String, token: String, wav: ByteArray, stream: Boolean = false,
-                      screen: String = ""): VoiceResult {
+                      screen: String = "", screenDetail: String = ""): VoiceResult {
         if (base.isBlank()) return VoiceResult(false, error = "Not paired.")
         val url = if (stream) "$base/voice?stream=pcm" + (if (screen.isEmpty()) "" else "&screen=$screen") else "$base/voice"
         return client.post(url) {
@@ -248,6 +248,7 @@ object Net {
                 connectTimeoutMillis = 30_000
             }
             header("X-Crumpet-Token", token)
+            if (screenDetail.isNotEmpty()) header("X-Crumpet-Screen", screenDetail)
             contentType(ContentType("audio", "wav"))
             setBody(wav)
         }.body()
