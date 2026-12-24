@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.garemat.crumpet.assist.AssistantLostReceiver
 import io.github.garemat.crumpet.assist.CrumpetInteractionService
 import io.github.garemat.crumpet.assist.Ear
 import io.github.garemat.crumpet.assist.ListenService
@@ -62,6 +63,7 @@ fun AssistantCard() {
         Text("Phone assistant", color = Cream, style = MaterialTheme.typography.titleMedium)
         Text(
             if (chosen) "Hold the power button, or swipe up from a corner, to talk to Crumpet over any app."
+            else if (AssistantLostReceiver.isLost(context)) AssistantLostReceiver.HOW
             else "Make Crumpet the phone's assistant, so he opens over any app and can see it when you ask.",
             color = if (chosen) Ok else Faint, fontSize = 11.sp,
         )

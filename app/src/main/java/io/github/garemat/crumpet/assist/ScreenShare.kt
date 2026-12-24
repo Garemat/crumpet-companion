@@ -16,6 +16,7 @@ object ScreenShare {
     const val BLOCKED = "blocked"          // a money, password or health app
     const val UNKNOWN = "unknown"          // Android didn't say which app it is, so it's refused too
     const val NO_PICTURE = "nopicture"     // no screenshot came (the app forbids them, or it failed)
+    const val NEEDS_BUTTON = "button"      // Android only shares it when the user opens the assistant
     const val SWITCHED_OFF = "off"         // the user's Android settings withhold the screen
 
     private const val MAX_EDGE = 1568
@@ -27,7 +28,7 @@ object ScreenShare {
         val identified = CompletableDeferred<Boolean>()
         val sources = mutableListOf<List<String>>()
         var count = -1
-        var switchedOff = false
+        var withheld: String? = null
     }
 
     @Volatile private var current: Capture? = null
@@ -46,7 +47,10 @@ object ScreenShare {
     }
 
     /** Android is set not to share the screen with the assistant, so nothing will arrive. */
-    fun onSwitchedOff() { current?.switchedOff = true }
+    fun onSwitchedOff() { current?.withheld = SWITCHED_OFF }
+
+    /** The wake word opened the overlay and Android won't share the screen for that. */
+    fun onNeedsButton() { current?.withheld = NEEDS_BUTTON }
 
     /** One call per visible app (split screen = several). [sources] = its package and any web
      *  domains shown; an empty list means we can't tell what it is. */
@@ -61,7 +65,7 @@ object ScreenShare {
     /** What to tell the brain with a voice turn. */
     suspend fun status(): String {
         val c = current ?: return NONE
-        if (c.switchedOff) return SWITCHED_OFF
+        c.withheld?.let { return it }
         withTimeoutOrNull(WAIT_MS) { c.identified.await(); c.shot.await() }
         return when {
             c.sources.any { it.any(ScreenPolicy::isBlocked) } -> BLOCKED
