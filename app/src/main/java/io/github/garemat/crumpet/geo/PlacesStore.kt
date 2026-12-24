@@ -39,6 +39,7 @@ class PlacesStore(private val context: Context) {
     private val PLACES_ENC = stringPreferencesKey("places_enc") // SealedBox ciphertext
     private val PAUSED = booleanPreferencesKey("presence_paused")
     private val LAST_LABEL = stringPreferencesKey("presence_last_label") // "" = away/unknown
+    private val LAST_CHECK = stringPreferencesKey("presence_last_check") // "when|result", for the settings screens
     private val OUTBOX = stringPreferencesKey("presence_outbox")
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -68,6 +69,13 @@ class PlacesStore(private val context: Context) {
     suspend fun setPlaces(places: List<Place>) {
         val enc = SealedBox.seal(json.encodeToString(places))
         context.geoStore.edit { it[PLACES_ENC] = enc }
+    }
+
+    /** What the last check found, in words, or "" if it has never run. Never leaves the phone. */
+    val lastCheck: Flow<String> = context.geoStore.data.map { it[LAST_CHECK] ?: "" }
+
+    suspend fun setLastCheck(text: String) {
+        context.geoStore.edit { it[LAST_CHECK] = text }
     }
 
     suspend fun lastLabel(): String = context.geoStore.data.first()[LAST_LABEL] ?: ""

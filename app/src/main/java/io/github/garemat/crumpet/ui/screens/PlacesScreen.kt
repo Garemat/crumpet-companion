@@ -39,10 +39,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.geo.Locator
 import io.github.garemat.crumpet.geo.Place
 import io.github.garemat.crumpet.geo.PlacesStore
+import io.github.garemat.crumpet.geo.PresenceCheck
 import io.github.garemat.crumpet.geo.PresenceWorker
 import io.github.garemat.crumpet.ui.theme.Bg3
 import io.github.garemat.crumpet.ui.theme.Brass
@@ -52,6 +54,29 @@ import io.github.garemat.crumpet.ui.theme.Jade
 import io.github.garemat.crumpet.ui.theme.Muted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+
+/** One line on whether presence is really working, and why not. */
+@Composable
+fun PresenceStatus() {
+    val context = LocalContext.current
+    val store = remember { PlacesStore(context) }
+    val places by store.placesFlow.collectAsStateWithLifecycle(null)
+    val paused by store.paused.collectAsStateWithLifecycle(false)
+    val last by store.lastCheck.collectAsStateWithLifecycle("")
+    var fine by remember { mutableStateOf(true) }
+    var background by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) { // back from the system's permission screen
+        fine = PresenceWorker.hasLocationPermission(context)
+        background = PresenceWorker.hasBackgroundPermission(context)
+        onPauseOrDispose { }
+    }
+    val saved = places ?: return
+    val problem = PresenceCheck.problem(paused, saved.size, fine, background)
+    Text(
+        problem ?: if (last.isBlank()) "Hasn't checked yet" else "Last check $last",
+        color = if (problem != null) Brass else Jade, fontSize = 12.sp,
+    )
+}
 
 /** Manage the geofenced places (Home/Office/Gym/…) presence is computed from. The
  *  coordinates entered here stay on this phone (encrypted at rest); only the LABELS
@@ -144,6 +169,9 @@ fun PlacesScreen() {
                 }
             }
         }
+
+        Spacer(Modifier.height(10.dp))
+        PresenceStatus()
 
         Spacer(Modifier.height(22.dp))
         Eyebrow("Your places")

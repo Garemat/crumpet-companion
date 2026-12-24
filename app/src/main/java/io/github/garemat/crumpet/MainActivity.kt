@@ -37,14 +37,6 @@ import io.github.garemat.crumpet.geo.PresenceWorker
 import io.github.garemat.crumpet.push.PresenceService
 import io.github.garemat.crumpet.sync.SyncWorker
 import io.github.garemat.crumpet.ui.AppViewModel
-import io.github.garemat.crumpet.ui.gym.ExerciseHistoryScreen
-import io.github.garemat.crumpet.ui.gym.GymHomeScreen
-import io.github.garemat.crumpet.ui.gym.HistoryScreen
-import io.github.garemat.crumpet.ui.gym.SessionDetailScreen
-import io.github.garemat.crumpet.ui.gym.GymViewModel
-import io.github.garemat.crumpet.ui.gym.RoutineEditorScreen
-import io.github.garemat.crumpet.ui.gym.SessionScreen
-import io.github.garemat.crumpet.ui.screens.AppsHubScreen
 import io.github.garemat.crumpet.ui.screens.WebAppsScreen
 import io.github.garemat.crumpet.ui.screens.CalendarScreen
 import io.github.garemat.crumpet.ui.screens.ChatScreen
@@ -63,10 +55,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         SyncWorker.schedule(applicationContext)
         PresenceWorker.schedule(applicationContext)
-        // A workout survives the app being killed (it's on disk) — bring its notification back.
-        if (io.github.garemat.crumpet.gym.GymStore.get(this).active.value != null) {
-            io.github.garemat.crumpet.gym.GymSessionService.start(this)
-        }
         takeRoute(intent)
         setContent { CrumpetTheme { CrumpetApp() } }
     }
@@ -97,7 +85,7 @@ private enum class Dest(val route: String, val label: String, val icon: ImageVec
 }
 
 @Composable
-private fun CrumpetApp(vm: AppViewModel = viewModel(), gym: GymViewModel = viewModel()) {
+private fun CrumpetApp(vm: AppViewModel = viewModel()) {
     val nav = rememberNavController()
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -128,10 +116,7 @@ private fun CrumpetApp(vm: AppViewModel = viewModel(), gym: GymViewModel = viewM
                 val current by nav.currentBackStackEntryAsState()
                 val route = current?.destination
                 Dest.entries.forEach { d ->
-                    // Screens opened from the Apps launcher keep the Apps tab lit.
-                    val inApps = route?.route?.let { it == "webapps" || it.startsWith("gym") } == true
-                    val selected = route?.hierarchy?.any { it.route == d.route } == true ||
-                        (d == Dest.Apps && inApps)
+                    val selected = route?.hierarchy?.any { it.route == d.route } == true
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
@@ -160,41 +145,7 @@ private fun CrumpetApp(vm: AppViewModel = viewModel(), gym: GymViewModel = viewM
             composable(Dest.Health.route) { HealthScreen(vm) }
             composable(Dest.Calendar.route) { CalendarScreen(vm) }
             composable(Dest.Chat.route) { ChatScreen(vm) }
-            // Apps = a launcher: native apps (Gym) + Crumpet's web apps (the WebView launcher).
-            composable(Dest.Apps.route) {
-                val active by gym.active.collectAsStateWithLifecycle()
-                AppsHubScreen(
-                    gymSubtitle = active?.let { "In progress · ${it.title}" } ?: "Routines, sessions, PRs",
-                    onGym = { nav.navigate(if (active != null) "gym/session" else "gym") },
-                    onWebApps = { nav.navigate("webapps") },
-                )
-            }
-            composable("webapps") { WebAppsScreen(vm) }
-            composable("gym") {
-                GymHomeScreen(gym,
-                    onSession = { nav.navigate("gym/session") { launchSingleTop = true } },
-                    onEditRoutine = { id -> nav.navigate("gym/routine/$id") },
-                    onHistory = { nav.navigate("gym/history") })
-            }
-            composable("gym/session") {
-                SessionScreen(gym, onExit = {
-                    nav.navigate("gym") { popUpTo("gym") { inclusive = true }; launchSingleTop = true }
-                }, onExercise = { name -> nav.navigate("gym/exercise/" + android.net.Uri.encode(name)) })
-            }
-            composable("gym/history") {
-                HistoryScreen(gym, onOpen = { key -> nav.navigate("gym/history/$key") })
-            }
-            composable("gym/history/{key}") { entry ->
-                SessionDetailScreen(gym, entry.arguments?.getString("key") ?: "",
-                    onExercise = { name -> nav.navigate("gym/exercise/" + android.net.Uri.encode(name)) })
-            }
-            composable("gym/exercise/{name}") { entry ->
-                ExerciseHistoryScreen(gym, entry.arguments?.getString("name") ?: "",
-                    onOpen = { key -> nav.navigate("gym/history/$key") })
-            }
-            composable("gym/routine/{id}") { entry ->
-                RoutineEditorScreen(gym, entry.arguments?.getString("id") ?: "new", onDone = { nav.popBackStack() })
-            }
+            composable(Dest.Apps.route) { WebAppsScreen(vm) }
             composable("places") { PlacesScreen() }
             composable(Dest.Setup.route) {
                 SetupScreen(

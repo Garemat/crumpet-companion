@@ -161,6 +161,8 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
+        // A fresh place check, so he knows about the gym by the next question, not up to 15 minutes later.
+        io.github.garemat.crumpet.geo.PresenceWorker.kick(context)
         showing = true
         val locked = CrumpetInteractionService.isLocked(context)
         ScreenShare.begin(locked)
