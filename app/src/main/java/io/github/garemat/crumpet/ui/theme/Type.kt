@@ -11,36 +11,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import io.github.garemat.crumpet.R
 
-// Variable-font instances (minSdk 26). Fraunces carries a soft optical-size axis for warmth.
-private fun fraunces(w: Int) = Font(
-    R.font.fraunces,
-    weight = FontWeight(w),
-    variationSettings = FontVariation.Settings(
-        FontVariation.weight(w),
-        FontVariation.Setting("opsz", 40f),
-        FontVariation.Setting("SOFT", 50f),
-    ),
-)
+// Variable fonts (minSdk 26). Licences are in assets/licences.
+private fun family(font: Int, vararg weights: Int) = FontFamily(weights.map { w ->
+    Font(font, weight = FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+})
 
-private fun hanken(w: Int) = Font(
-    R.font.hanken_grotesk,
-    weight = FontWeight(w),
-    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
-)
+val Gabarito = family(R.font.gabarito, 600, 700)          // headings
+val Figtree = family(R.font.figtree, 400, 500, 600, 700)  // everything else
 
-val Fraunces = FontFamily(fraunces(400), fraunces(500), fraunces(600), fraunces(700))
-val Hanken = FontFamily(hanken(400), hanken(500), hanken(600), hanken(700))
+private fun heading(size: Int) =
+    TextStyle(fontFamily = Gabarito, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.1f).sp)
 
-// Display = Fraunces (characterful serif); everything else = Hanken (clean grotesque).
+private fun text(size: Int, weight: FontWeight = FontWeight.Normal) =
+    TextStyle(fontFamily = Figtree, fontWeight = weight, fontSize = size.sp, lineHeight = (size * 1.4f).sp)
+
+// Nothing smaller than 13: it's read at arm's length.
 val CrumpetTypography = Typography(
-    displayLarge = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 38.sp),
-    displaySmall = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 24.sp),
-    headlineMedium = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 22.sp),
-    titleLarge = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 19.sp),
-    titleMedium = TextStyle(fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
-    bodyLarge = TextStyle(fontFamily = Hanken, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontFamily = Hanken, fontWeight = FontWeight.Normal, fontSize = 13.5.sp, lineHeight = 20.sp),
-    labelLarge = TextStyle(fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
-    labelMedium = TextStyle(fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 11.sp),
-    labelSmall = TextStyle(fontFamily = Hanken, fontWeight = FontWeight.Bold, fontSize = 9.5.sp),
+    displayLarge = heading(36),
+    displaySmall = heading(32),
+    headlineMedium = heading(32),
+    titleLarge = heading(22),
+    titleMedium = text(16, FontWeight.SemiBold),
+    bodyLarge = text(16),
+    bodyMedium = text(15),
+    labelLarge = text(15, FontWeight.SemiBold),
+    labelMedium = text(13, FontWeight.SemiBold),
+    labelSmall = text(13, FontWeight.SemiBold),
 )

@@ -1,30 +1,26 @@
 package io.github.garemat.crumpet.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
 private val CrumpetColors = darkColorScheme(
-    primary = Brass,
-    onPrimary = Espresso,
-    secondary = Jade,
-    onSecondary = Espresso,
+    primary = Green,
+    onPrimary = OnBright,
+    secondary = Green,
+    onSecondary = OnBright,
     tertiary = Coral,
-    background = Espresso,
-    onBackground = Cream,
-    surface = Bg2,
-    onSurface = Cream,
-    surfaceVariant = Bg3,
+    background = Ground,
+    onBackground = Ink,
+    surface = Surface,
+    onSurface = Ink,
+    surfaceVariant = SurfaceHigh,
     onSurfaceVariant = Muted,
-    outline = Line,
+    outline = SurfaceHigh,
 )
 
 @Composable
-fun CrumpetTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(), // always warm-dark; param kept for previews
-    content: @Composable () -> Unit,
-) {
+fun CrumpetTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = CrumpetColors,
         typography = CrumpetTypography,

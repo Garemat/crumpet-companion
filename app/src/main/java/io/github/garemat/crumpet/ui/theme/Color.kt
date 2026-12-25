@@ -2,19 +2,13 @@ package io.github.garemat.crumpet.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// "Cozy-dapper" — warm espresso ground, brass (the dapper) + jade (the turtle).
-val Espresso = Color(0xFF17120E)
-val Bg2 = Color(0xFF1F1813)
-val Bg3 = Color(0xFF281F18)
-val Raised = Color(0xFF2F241C)
-val Cream = Color(0xFFF4EAD9)
-val Muted = Color(0xFFB6A48E)
-val Faint = Color(0xFF8A7B69)
-val Brass = Color(0xFFE3A64C)
-val BrassDeep = Color(0xFFC98A32)
-val Jade = Color(0xFF74B394)
-val JadeDeep = Color(0xFF4F9B78)
-val Coral = Color(0xFFE58A64)
-val Lavender = Color(0xFF9B8BD1)
-val Line = Color(0x16F4EAD9)
-val Ok = Color(0xFF7CC79A)
+// Near-black green, with the turtle's own green for buttons and your side of the chat.
+val Ground = Color(0xFF0D1512)
+val Surface = Color(0xFF17221D)
+val SurfaceHigh = Color(0xFF24322B)
+val Ink = Color(0xFFEAF2EC)
+val Muted = Color(0xFF9DB0A5)   // secondary text; readable on all three grounds
+val Green = Color(0xFF5FBF8F)
+val Lime = Color(0xFFC9E265)    // something is waiting for you
+val Coral = Color(0xFFFF7355)   // the mic, and things gone wrong
+val OnBright = Color(0xFF0B1410) // text on any of the bright ones

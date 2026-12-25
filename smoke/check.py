@@ -101,8 +101,17 @@ def tab(name):
         tap(box)
 
 
+def settings():
+    """Behind his picture on Today; versions up to 0.26 had a tab for it."""
+    if box := see("Today", 1) or see("Home", 1):
+        tap(box)
+    box = see("Settings")
+    if check(box, "there is a way to Settings"):
+        tap(box)
+
+
 def pair():
-    tab("Settings")
+    settings()
     for n, words in enumerate((f"http://{TUNNEL}:8810", "smoke-token")):
         fields = [box for _, kind, box in screen() if kind.endswith("EditText")]
         tap(fields[n])
@@ -126,10 +135,10 @@ def install(apk):
 def use_it():
     check(not see("isn't responding", 0), "it isn't frozen")
     first = process()
-    check(see("Dentist"), "Home shows the calendar")
-    check(see("free till lunch"), "Home shows his last message")
-    check(not see("**", 0), "Home shows it without stray asterisks")
-    shot("home")
+    check(see("Dentist"), "Today shows the calendar")
+    check(see("free till lunch"), "Today shows his last message")
+    check(not see("**", 0), "Today shows it without stray asterisks")
+    shot("today")
     tap(see("free till lunch"))
     check(see("Message"), "tapping his message opens the chat")
 
@@ -147,17 +156,15 @@ def use_it():
         time.sleep(.5)
     shot("chat")
 
-    tab("Home")
+    tab("Today")
     tap(see("Dentist"))
     check(see("+ Add"), "tapping the next event opens the calendar")
     shot("calendar")
-    tab("Health")
-    check(see("Protein"), "Health opens")
+    tab("Today")
+    tap(see("steps"))
+    check(see("Nutrition"), "tapping the health figures opens Health")
     shot("health")
-    tab("Apps")
-    check(see("Can't reach"), "Apps says so when it can't connect")
-    shot("apps")
-    tab("Settings")
+    settings()
     check(see("Connected"), "Settings says it's connected")
     shot("settings")
     for words in ("Notifications", "Manage places", "Check for updates"):
@@ -168,6 +175,12 @@ def use_it():
         check(see(words, 2), f"Settings reaches {words}")
         if words == "Notifications":
             check(not see("Grant notifications", 1), "it doesn't ask for a permission it has")
+
+    box = see("Open his apps", 2)
+    if check(box, "Settings reaches his web apps"):
+        tap(box)
+        check(see("Can't reach"), "his web apps say so when they can't connect")
+        shot("apps")
 
     # What another app, or a stale notification, could throw at it.
     launch("-f", "0x20000000", "--es", "crumpet.route", "nonsense")  # single top: to the open app, or it's ignored
@@ -183,7 +196,7 @@ def use_it():
     sh("input", "keyevent", "3")
     time.sleep(1)
     launch()
-    check(see("Settings"), "it survives being turned round and coming back")
+    check(see("Calendar"), "it survives being turned round and coming back")
     check(first and process() == first, "it never crashed or restarted")
 
     # From cold: still paired, still knows the conversation.
@@ -226,7 +239,7 @@ def main():
                     break
                 time.sleep(.5)
             check(len(brain()["tokens"]) > before, "it's still paired after updating from the previous version")
-        tab("Home")
+        tab("Today")
         use_it()
     except Exception as e:  # the script lost its way, which means the app wasn't where it should be
         check(False, f"the check got stuck: {type(e).__name__}: {e}")

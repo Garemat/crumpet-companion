@@ -46,12 +46,11 @@ import io.github.garemat.crumpet.geo.Place
 import io.github.garemat.crumpet.geo.PlacesStore
 import io.github.garemat.crumpet.geo.PresenceCheck
 import io.github.garemat.crumpet.geo.PresenceWorker
-import io.github.garemat.crumpet.ui.theme.Bg3
-import io.github.garemat.crumpet.ui.theme.Brass
-import io.github.garemat.crumpet.ui.theme.Cream
-import io.github.garemat.crumpet.ui.theme.Faint
-import io.github.garemat.crumpet.ui.theme.Jade
+import io.github.garemat.crumpet.ui.theme.SurfaceHigh
+import io.github.garemat.crumpet.ui.theme.Green
+import io.github.garemat.crumpet.ui.theme.Ink
 import io.github.garemat.crumpet.ui.theme.Muted
+import io.github.garemat.crumpet.ui.theme.OnBright
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -75,7 +74,7 @@ fun PresenceStatus() {
     val problem = PresenceCheck.problem(paused, saved.size, fine, background)
     Text(
         problem ?: if (last.isBlank()) "Hasn't checked yet" else "Last check $last",
-        color = if (problem != null || last.contains("couldn't")) Brass else Jade, fontSize = 12.sp,
+        color = if (problem != null || last.contains("couldn't")) Green else Green, fontSize = 13.sp,
     )
 }
 
@@ -121,25 +120,25 @@ fun PlacesScreen() {
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
     ) {
-        Text("Places", style = MaterialTheme.typography.displaySmall, color = Cream)
+        Text("Places", style = MaterialTheme.typography.displaySmall, color = Ink)
         Text(
             "Presence is computed on this phone — Crumpet only ever learns the label " +
                 "(“Home”, “Gym”, or “away”), never a coordinate.",
-            color = Faint, fontSize = 12.sp,
+            color = Muted, fontSize = 13.sp,
         )
 
         Spacer(Modifier.height(16.dp))
-        Eyebrow("Presence")
+        SectionTitle("Presence")
         Spacer(Modifier.height(10.dp))
         SoftCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Share presence with Crumpet", color = Cream,
+                    Text("Share presence with Crumpet", color = Ink,
                         style = MaterialTheme.typography.titleMedium)
                     Text(
                         if (paused) "Paused — nothing is being checked or sent"
                         else "Checking roughly every 15 minutes",
-                        color = Faint, fontSize = 11.sp,
+                        color = Muted, fontSize = 13.sp,
                     )
                 }
                 Switch(checked = !paused, onCheckedChange = { on ->
@@ -159,14 +158,14 @@ fun PlacesScreen() {
                             )
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Grant location", color = Jade) }
+                    ) { Text("Grant location", color = Green) }
                 } else {
                     // Android requires the background grant as its own deliberate step
                     // ("Allow all the time" in settings) — correct friction for location.
                     OutlinedButton(
                         onClick = { bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Allow all the time (background)", color = Jade) }
+                    ) { Text("Allow all the time (background)", color = Green) }
                 }
             }
         }
@@ -175,7 +174,7 @@ fun PlacesScreen() {
         PresenceStatus()
 
         Spacer(Modifier.height(22.dp))
-        Eyebrow("Your places")
+        SectionTitle("Your places")
         Spacer(Modifier.height(10.dp))
         SoftCard {
             if (places.isEmpty()) {
@@ -184,8 +183,8 @@ fun PlacesScreen() {
             places.forEach { p ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(p.label, color = Cream, style = MaterialTheme.typography.titleMedium)
-                        Text("within ${p.radiusM} m", color = Faint, fontSize = 11.sp)
+                        Text(p.label, color = Ink, style = MaterialTheme.typography.titleMedium)
+                        Text("within ${p.radiusM} m", color = Muted, fontSize = 13.sp)
                     }
                     IconButton(onClick = {
                         scope.launch { store.setPlaces(places.filterNot { it.label == p.label }) }
@@ -195,12 +194,12 @@ fun PlacesScreen() {
         }
 
         Spacer(Modifier.height(22.dp))
-        Eyebrow("Add a place")
+        SectionTitle("Add a place")
         Spacer(Modifier.height(10.dp))
         SoftCard {
             PlacesField("Label (Home, Office, Gym…)", label) { label = it }
             Spacer(Modifier.height(10.dp))
-            Text("Radius: ${radius.toInt()} m", color = Muted, fontSize = 12.sp)
+            Text("Radius: ${radius.toInt()} m", color = Muted, fontSize = 13.sp)
             Slider(value = radius, onValueChange = { radius = it }, valueRange = 50f..500f)
             Spacer(Modifier.height(6.dp))
             Button(
@@ -224,7 +223,7 @@ fun PlacesScreen() {
                 },
                 enabled = fine && !busy,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = Color(0xFF22170C)),
+                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = OnBright),
             ) { Text(if (busy) "Getting a fix…" else "Use current location") }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -239,7 +238,7 @@ fun PlacesScreen() {
                     } else {
                         save(Place(name, parts[0]!!, parts[1]!!, radius.toInt()))
                     }
-                }) { Text("Add", color = Jade) }
+                }) { Text("Add", color = Green) }
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -251,21 +250,21 @@ private fun PlacesField(label: String, value: String, onChange: (String) -> Unit
     androidx.compose.material3.TextField(
         value = value,
         onValueChange = onChange,
-        label = { Text(label, fontSize = 12.sp) },
+        label = { Text(label, fontSize = 13.sp) },
         singleLine = true,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp)),
         colors = androidx.compose.material3.TextFieldDefaults.colors(
-            focusedContainerColor = Bg3,
-            unfocusedContainerColor = Bg3,
-            focusedTextColor = Cream,
-            unfocusedTextColor = Cream,
-            focusedLabelColor = Brass,
-            unfocusedLabelColor = Faint,
+            focusedContainerColor = SurfaceHigh,
+            unfocusedContainerColor = SurfaceHigh,
+            focusedTextColor = Ink,
+            unfocusedTextColor = Ink,
+            focusedLabelColor = Green,
+            unfocusedLabelColor = Muted,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
-            cursorColor = Brass,
+            cursorColor = Green,
         ),
     )
 }

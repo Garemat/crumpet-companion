@@ -10,11 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
-import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -43,13 +40,15 @@ import io.github.garemat.crumpet.ui.screens.WebAppsScreen
 import io.github.garemat.crumpet.ui.screens.CalendarScreen
 import io.github.garemat.crumpet.ui.screens.ChatScreen
 import io.github.garemat.crumpet.ui.screens.HealthScreen
-import io.github.garemat.crumpet.ui.screens.HomeScreen
+import io.github.garemat.crumpet.ui.screens.TodayScreen
 import io.github.garemat.crumpet.ui.screens.PlacesScreen
 import io.github.garemat.crumpet.ui.screens.SetupScreen
-import io.github.garemat.crumpet.ui.theme.Brass
-import io.github.garemat.crumpet.ui.theme.Bg2
+import io.github.garemat.crumpet.ui.theme.Ink
+import io.github.garemat.crumpet.ui.theme.SurfaceHigh
+import io.github.garemat.crumpet.ui.theme.Ground
+import io.github.garemat.crumpet.ui.theme.Surface
 import io.github.garemat.crumpet.ui.theme.CrumpetTheme
-import io.github.garemat.crumpet.ui.theme.Faint
+import io.github.garemat.crumpet.ui.theme.Muted
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,15 +78,12 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Dest(val route: String, val label: String, val icon: ImageVector) {
-    Home("home", "Home", Icons.Outlined.Home),
-    Health("health", "Health", Icons.Outlined.Favorite),
-    Calendar("calendar", "Calendar", Icons.Outlined.CalendarMonth),
+    Today("home", "Today", Icons.Outlined.Home),
     Chat("chat", "Chat", Icons.AutoMirrored.Outlined.Chat),
-    Apps("apps", "Apps", Icons.Outlined.Apps),
-    Setup("setup", "Settings", Icons.Outlined.Settings),
+    Calendar("calendar", "Calendar", Icons.Outlined.CalendarMonth),
 }
 
-private val SCREENS = Dest.entries.map { it.route } + "places"
+private val SCREENS = Dest.entries.map { it.route } + listOf("health", "setup", "apps", "places")
 
 @Composable
 private fun CrumpetApp(vm: AppViewModel = viewModel()) {
@@ -116,15 +112,19 @@ private fun CrumpetApp(vm: AppViewModel = viewModel()) {
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { vm.refresh() }
 
-    fun open(d: Dest) = nav.navigate(d.route) {
-        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    // Today is always the bottom of the pile. Restoring it instead would bring back whatever was open on top, like Settings.
+    fun open(d: Dest) {
+        if (d == Dest.Today) nav.popBackStack(d.route, inclusive = false)
+        else nav.navigate(d.route) {
+            popUpTo(nav.graph.findStartDestination().id)
+            launchSingleTop = true
+        }
     }
 
     Scaffold(
+        containerColor = Ground,
         bottomBar = {
-            NavigationBar(containerColor = Bg2) {
+            NavigationBar(containerColor = Surface) {
                 val current by nav.currentBackStackEntryAsState()
                 val route = current?.destination
                 Dest.entries.forEach { d ->
@@ -135,28 +135,34 @@ private fun CrumpetApp(vm: AppViewModel = viewModel()) {
                         icon = { Icon(d.icon, d.label) },
                         label = { Text(d.label) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Brass,
-                            selectedTextColor = Brass,
-                            indicatorColor = Bg2,
-                            unselectedIconColor = Faint,
-                            unselectedTextColor = Faint,
+                            selectedIconColor = Ink,
+                            selectedTextColor = Ink,
+                            indicatorColor = SurfaceHigh,
+                            unselectedIconColor = Muted,
+                            unselectedTextColor = Muted,
                         ),
                     )
                 }
             }
         },
     ) { pad ->
-        NavHost(nav, startDestination = Dest.Home.route, modifier = Modifier.padding(pad)) {
-            composable(Dest.Home.route) { HomeScreen(vm, onChat = { open(Dest.Chat) }, onCalendar = { open(Dest.Calendar) }) }
-            composable(Dest.Health.route) { HealthScreen(vm) }
+        NavHost(nav, startDestination = Dest.Today.route, modifier = Modifier.padding(pad)) {
+            composable(Dest.Today.route) {
+                TodayScreen(
+                    vm, onChat = { open(Dest.Chat) }, onCalendar = { open(Dest.Calendar) },
+                    onHealth = { nav.navigate("health") }, onSettings = { nav.navigate("setup") },
+                )
+            }
+            composable("health") { HealthScreen(vm) }
             composable(Dest.Calendar.route) { CalendarScreen(vm) }
             composable(Dest.Chat.route) { ChatScreen(vm) }
-            composable(Dest.Apps.route) { WebAppsScreen(vm) }
+            composable("apps") { WebAppsScreen(vm) }
             composable("places") { PlacesScreen() }
-            composable(Dest.Setup.route) {
+            composable("setup") {
                 SetupScreen(
                     vm = vm,
                     onOpenPlaces = { nav.navigate("places") },
+                    onOpenApps = { nav.navigate("apps") },
                     onRequestHealth = { healthLauncher.launch(vm.health.permissions) },
                     onRequestOther = {
                         grantLauncher.launch(

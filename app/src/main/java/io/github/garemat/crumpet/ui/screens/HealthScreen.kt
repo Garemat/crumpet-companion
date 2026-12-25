@@ -27,13 +27,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.data.HealthSnapshot
 import io.github.garemat.crumpet.ui.AppViewModel
-import io.github.garemat.crumpet.ui.theme.Brass
+import io.github.garemat.crumpet.ui.theme.Green
 import io.github.garemat.crumpet.ui.theme.Coral
-import io.github.garemat.crumpet.ui.theme.Cream
-import io.github.garemat.crumpet.ui.theme.Faint
-import io.github.garemat.crumpet.ui.theme.Jade
+import io.github.garemat.crumpet.ui.theme.Ink
 import io.github.garemat.crumpet.ui.theme.Muted
-import io.github.garemat.crumpet.ui.theme.Ok
 
 @Composable
 fun HealthScreen(vm: AppViewModel) {
@@ -43,55 +40,55 @@ fun HealthScreen(vm: AppViewModel) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
     ) {
-        Text("Health", style = MaterialTheme.typography.displaySmall, color = Cream)
+        Text("Health", style = MaterialTheme.typography.displaySmall, color = Ink)
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(if (available) Ok else Muted))
+            Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(if (available) Green else Muted))
             Spacer(Modifier.width(7.dp))
             Text(
                 if (available) "Reading from Health Connect" else "Health Connect not available",
-                color = Muted, fontSize = 11.sp,
+                color = Muted, fontSize = 13.sp,
             )
         }
 
         Spacer(Modifier.height(18.dp))
-        Eyebrow("Nutrition · today")
+        SectionTitle("Nutrition today")
         Spacer(Modifier.height(10.dp))
         SoftCard {
-            BigStat(s.calories?.toString() ?: "—", "kcal")
+            BigStat(s.calories?.toString() ?: "–", "kcal")
             Spacer(Modifier.height(12.dp))
             MacroRow("Protein", s.protein, 180, Coral)
             Spacer(Modifier.height(8.dp))
-            MacroRow("Carbs", s.carbs, 230, Brass)
+            MacroRow("Carbs", s.carbs, 230, Green)
             Spacer(Modifier.height(8.dp))
-            MacroRow("Fat", s.fat, 65, Jade)
+            MacroRow("Fat", s.fat, 65, Green)
         }
 
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Eyebrow("Body")
+                SectionTitle("Body")
                 Spacer(Modifier.height(10.dp))
-                SoftCard { BigStat(s.weightKg?.let { "%.1f".format(it) } ?: "—", "kg") }
+                SoftCard { BigStat(s.weightKg?.let { "%.1f".format(it) } ?: "–", "kg") }
             }
             Column(Modifier.weight(1f)) {
-                Eyebrow("Steps")
+                SectionTitle("Steps")
                 Spacer(Modifier.height(10.dp))
-                SoftCard { BigStat(s.steps?.toString() ?: "—", "today") }
+                SoftCard { BigStat(s.steps?.toString() ?: "–", "today") }
             }
         }
 
         Spacer(Modifier.height(18.dp))
-        Eyebrow("Sleep")
+        SectionTitle("Sleep")
         Spacer(Modifier.height(10.dp))
         SoftCard {
             BigStat(
-                s.sleepMinutes?.let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" } ?: "—",
+                s.sleepMinutes?.let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" } ?: "–",
                 "last night",
             )
         }
 
         Spacer(Modifier.height(18.dp))
-        Eyebrow("Recent workouts")
+        SectionTitle("Recent workouts")
         Spacer(Modifier.height(10.dp))
         SoftCard {
             if (s.recentWorkouts.isEmpty()) {
@@ -101,10 +98,10 @@ fun HealthScreen(vm: AppViewModel) {
                     if (i > 0) Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(w.title, color = Cream, style = MaterialTheme.typography.titleMedium)
-                            Text(w.detail, color = Faint, fontSize = 11.sp)
+                            Text(w.title, color = Ink, style = MaterialTheme.typography.titleMedium)
+                            Text(w.detail, color = Muted, fontSize = 13.sp)
                         }
-                        Text(w.source, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(w.source, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -116,18 +113,18 @@ fun HealthScreen(vm: AppViewModel) {
 @Composable
 private fun BigStat(value: String, unit: String) {
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(value, style = MaterialTheme.typography.displayLarge, color = Cream, fontSize = 30.sp)
+        Text(value, style = MaterialTheme.typography.displayLarge, color = Ink, fontSize = 30.sp)
         Spacer(Modifier.width(5.dp))
-        Text(unit, color = Faint, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
+        Text(unit, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
     }
 }
 
 @Composable
 private fun MacroRow(label: String, value: Int?, target: Int, color: androidx.compose.ui.graphics.Color) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label, color = Cream, fontSize = 12.sp, modifier = Modifier.width(64.dp))
+        Text(label, color = Ink, fontSize = 13.sp, modifier = Modifier.width(64.dp))
         Column(Modifier.weight(1f)) {
-            Text("${value ?: "—"} / ${target}g", color = Faint, fontSize = 11.sp)
+            Text("${value ?: "–"} / ${target}g", color = Muted, fontSize = 13.sp)
             Spacer(Modifier.height(4.dp))
             Meter((value ?: 0) / target.toFloat(), color)
         }

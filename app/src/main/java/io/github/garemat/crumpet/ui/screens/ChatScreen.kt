@@ -1,7 +1,6 @@
 package io.github.garemat.crumpet.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Mic
@@ -52,13 +52,13 @@ import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
 import io.github.garemat.crumpet.ui.inlineMarkdown
-import io.github.garemat.crumpet.ui.theme.Bg2
-import io.github.garemat.crumpet.ui.theme.Bg3
-import io.github.garemat.crumpet.ui.theme.Brass
-import io.github.garemat.crumpet.ui.theme.Cream
-import io.github.garemat.crumpet.ui.theme.Jade
-import io.github.garemat.crumpet.ui.theme.Line
+import io.github.garemat.crumpet.ui.theme.Surface
+import io.github.garemat.crumpet.ui.theme.SurfaceHigh
+import io.github.garemat.crumpet.ui.theme.Green
+import io.github.garemat.crumpet.ui.theme.Ink
+import io.github.garemat.crumpet.ui.theme.Coral
 import io.github.garemat.crumpet.ui.theme.Muted
+import io.github.garemat.crumpet.ui.theme.OnBright
 
 @Composable
 fun ChatScreen(vm: AppViewModel) {
@@ -103,7 +103,7 @@ fun ChatScreen(vm: AppViewModel) {
             )
             Spacer(Modifier.width(11.dp))
             Column {
-                Text("Crumpet", style = MaterialTheme.typography.titleLarge, color = Cream)
+                Text("Crumpet", style = MaterialTheme.typography.titleLarge, color = Ink)
                 Text(
                     when {
                         // Voice states first — a PTT turn is THIS device, right now.
@@ -112,21 +112,21 @@ fun ChatScreen(vm: AppViewModel) {
                         voiceState == VoiceState.Speaking -> "speaking…"
                         voiceNote != null -> voiceNote!!
                         // A live milestone outranks the generic spinner — it's why the turn is long.
-                        activity != null -> "⚙ $activity"
+                        activity != null -> activity!!
                         thinking -> "thinking…"
                         connected -> "connected"
                         chat.isNotEmpty() -> "offline — showing recent history"
                         else -> "offline"
                     },
                     color = when {
-                        voiceState == VoiceState.Recording -> Brass
-                        voiceState != VoiceState.Idle -> Jade
+                        voiceState == VoiceState.Recording -> Green
+                        voiceState != VoiceState.Idle -> Green
                         voiceNote != null -> Muted
-                        activity != null -> Brass
-                        connected -> Jade
+                        activity != null -> Green
+                        connected -> Green
                         else -> Muted
                     },
-                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -139,9 +139,9 @@ fun ChatScreen(vm: AppViewModel) {
                 },
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(Bg3),
-            ) { Icon(Icons.Filled.Fullscreen, "Full-screen Crumpet", tint = Jade) }
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(SurfaceHigh),
+            ) { Icon(Icons.Filled.Fullscreen, "Full-screen Crumpet", tint = Green) }
         }
 
         LazyColumn(
@@ -173,13 +173,13 @@ fun ChatScreen(vm: AppViewModel) {
                 Modifier
                     .padding(bottom = 6.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Bg3)
+                    .background(SurfaceHigh)
                     .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Add, null, tint = Jade, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Add, null, tint = Green, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(fileLabel(ctx, uri), color = Cream, fontSize = 12.5.sp)
+                Text(fileLabel(ctx, uri), color = Ink, fontSize = 13.sp)
                 Spacer(Modifier.width(4.dp))
                 IconButton(onClick = { pending = null }, modifier = Modifier.size(24.dp)) {
                     Icon(Icons.Filled.Close, "Remove attachment", tint = Muted, modifier = Modifier.size(16.dp))
@@ -197,25 +197,25 @@ fun ChatScreen(vm: AppViewModel) {
                 onClick = { picker.launch(arrayOf("image/*", "application/pdf", "text/*")) },
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(Bg3),
-            ) { Icon(Icons.Filled.Add, "Attach a photo or file", tint = Jade) }
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(SurfaceHigh),
+            ) { Icon(Icons.Filled.Add, "Attach a photo or file", tint = Green) }
             Spacer(Modifier.width(8.dp))
             TextField(
                 value = input,
                 onValueChange = { input = it },
                 placeholder = {
-                    Text(if (pending != null) "Ask about this…" else "Message Crumpet…", color = Muted)
+                    Text(if (pending != null) "Ask about this" else "Message", color = Muted)
                 },
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp)),
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)),
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Bg3,
-                    unfocusedContainerColor = Bg3,
-                    focusedTextColor = Cream,
-                    unfocusedTextColor = Cream,
+                    focusedContainerColor = SurfaceHigh,
+                    unfocusedContainerColor = SurfaceHigh,
+                    focusedTextColor = Ink,
+                    unfocusedTextColor = Ink,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = Brass,
+                    cursorColor = Green,
                 ),
                 maxLines = 4,
             )
@@ -239,13 +239,13 @@ fun ChatScreen(vm: AppViewModel) {
                 },
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(if (recording) Color(0xFFC0564C) else Brass),
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(if (micMode) Coral else Green),
             ) {
                 when {
-                    !micMode -> Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = Color(0xFF22170C))
-                    recording -> Icon(Icons.Filled.Stop, "Stop and send", tint = Cream)
-                    else -> Icon(Icons.Filled.Mic, "Talk to Crumpet", tint = Color(0xFF22170C))
+                    !micMode -> Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = OnBright)
+                    recording -> Icon(Icons.Filled.Stop, "Stop and send", tint = OnBright)
+                    else -> Icon(Icons.Filled.Mic, "Talk to Crumpet", tint = OnBright)
                 }
             }
         }
@@ -270,26 +270,19 @@ private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}) {
         horizontalArrangement = if (line.fromCrumpet) Arrangement.Start else Arrangement.End,
         verticalAlignment = Alignment.Bottom,
     ) {
-        if (line.fromCrumpet) {
-            CrumpetAvatar(Modifier.size(30.dp))
-            Spacer(Modifier.width(8.dp))
-        }
+        val ink = if (line.fromCrumpet) Ink else OnBright
+        val quiet = if (line.fromCrumpet) Muted else OnBright
         Box(
             Modifier
-                .widthIn(max = 270.dp)
+                .widthIn(max = 300.dp)
                 .clip(
                     RoundedCornerShape(
-                        18.dp, 18.dp,
-                        if (line.fromCrumpet) 18.dp else 7.dp,
-                        if (line.fromCrumpet) 7.dp else 18.dp,
+                        20.dp, 20.dp,
+                        if (line.fromCrumpet) 20.dp else 4.dp,
+                        if (line.fromCrumpet) 4.dp else 20.dp,
                     ),
                 )
-                .background(if (line.fromCrumpet) Bg2 else Color(0x33E3A64C))
-                .border(
-                    1.dp,
-                    if (line.fromCrumpet) Line else Color(0x4DE3A64C),
-                    RoundedCornerShape(18.dp),
-                )
+                .background(if (line.fromCrumpet) Surface else Green)
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
             Column {
@@ -314,19 +307,19 @@ private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}) {
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Bg3)
+                            .background(SurfaceHigh)
                             .clickable { onFileTap(line) }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("📎", fontSize = 14.sp)
+                        Icon(Icons.Filled.AttachFile, null, tint = Ink, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(7.dp))
                         Column {
                             Text(
                                 line.fileName ?: "file",
-                                color = Cream, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                                color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                             )
-                            Text("tap to save to Downloads", color = Muted, fontSize = 10.sp)
+                            Text("tap to save to Downloads", color = Muted, fontSize = 13.sp)
                         }
                     }
                     if (line.text.isNotBlank()) Spacer(Modifier.height(8.dp))
@@ -334,7 +327,7 @@ private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}) {
                 if (line.text.isNotBlank()) {
                     // Rendered, not raw: Crumpet bolds/bullets his replies and the
                     // asterisks used to show as text. Inline-only markdown.
-                    Text(inlineMarkdown(line.text), color = Cream, fontSize = 13.5.sp)
+                    Text(inlineMarkdown(line.text), color = ink)
                 }
                 // Light source label on the user's lines from OTHER channels ("via discord",
                 // "via voice:desk") — the one thread shows where each turn happened.
@@ -342,14 +335,14 @@ private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "via ${line.source}",
-                        color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                        color = quiet, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     )
                 }
                 if (line.pending) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "queued — sends when connected",
-                        color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                        color = quiet, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
