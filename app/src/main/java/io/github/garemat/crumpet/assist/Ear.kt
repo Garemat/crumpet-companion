@@ -29,6 +29,7 @@ object Ear {
     private var restart: Job? = null
     private var startedAt = 0L
     private var failures = 0
+    private var paused = false
 
     private val _listening = MutableStateFlow(false)
     /** Capturing what the user is saying right now. */
@@ -47,7 +48,7 @@ object Ear {
         failures = 0
         _problem.value = null
         val l = loop ?: create(context.applicationContext).also { loop = it }
-        if (restart?.isActive != true) begin(l)
+        if (!paused && restart?.isActive != true) begin(l)
     }
 
     fun release(who: Holder) {
@@ -55,6 +56,20 @@ object Ear {
             restart?.cancel()
             loop?.stop()
         }
+    }
+
+    /** Something else needs the microphone (a transcript). Whoever holds the ear gets it back with [resume]. */
+    fun pause() {
+        if (paused) return
+        paused = true
+        restart?.cancel()
+        loop?.stop()
+    }
+
+    fun resume() {
+        if (!paused) return
+        paused = false
+        if (holders.isNotEmpty()) loop?.let(::begin)
     }
 
     fun isHeldBy(who: Holder) = who in holders
@@ -77,7 +92,7 @@ object Ear {
         scope.launch { l.conversing.collect { _conversing.value = it } }
         scope.launch {
             l.error.collect { msg ->
-                if (msg == null || holders.isEmpty()) return@collect
+                if (msg == null || paused || holders.isEmpty()) return@collect
                 if (SystemClock.elapsedRealtime() - startedAt > HEALTHY_MS) failures = 0
                 failures++
                 if (failures >= REPORT_AFTER) _problem.value = msg
@@ -85,7 +100,7 @@ object Ear {
                     // Another app may hold the mic for an hour, so keep trying, but slowly.
                     delay((500L shl (failures - 1).coerceAtMost(7)).coerceAtMost(MAX_BACKOFF_MS))
                     l.stop()
-                    if (holders.isNotEmpty()) begin(l)
+                    if (holders.isNotEmpty() && !paused) begin(l)
                 }
             }
         }

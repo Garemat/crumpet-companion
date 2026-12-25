@@ -15,7 +15,7 @@ import java.util.UUID
 /** Asks the brain, while recording, whether the user has finished (crumpet: core/endpoint.py). It judges how they
  *  sound and only their voice, so a show in the background can't keep the mic open. If it can't be asked,
  *  [working] is false and the caller's own silence timer decides. */
-class EndCheck(context: Context, over: Boolean) {
+class EndCheck(context: Context, how: String) {
     private val app = context.applicationContext
     private val heard = Channel<ByteArray>(Channel.UNLIMITED)
     private val id = UUID.randomUUID().toString()
@@ -34,7 +34,7 @@ class EndCheck(context: Context, over: Boolean) {
                 val piece = ByteArrayOutputStream().apply { write(first) }
                 while (piece.size() < PIECE) piece.write(heard.receive())
                 while (true) piece.write(heard.tryReceive().getOrNull() ?: break)
-                val said = Net.ear(base, token, id, sent / 2, piece.toByteArray(), over).verdict
+                val said = Net.ear(base, token, id, sent / 2, piece.toByteArray(), how).verdict
                 sent += piece.size()
                 if (said.isEmpty()) break  // not a brain that knows about this
                 lastAnswer = android.os.SystemClock.elapsedRealtime()

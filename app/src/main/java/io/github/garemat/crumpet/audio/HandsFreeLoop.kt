@@ -32,6 +32,8 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
         private const val ECHO_TAIL_MS = 1000L       // deaf period after Crumpet's own voice
         private const val INTERJECT_STOP_MS = 900L   // he's been cut off and is waiting, so answer sooner
         private const val SPEECH_CHUNKS = 2          // one loud chunk is the click of the mic opening
+        private const val WORD_CHUNKS = 4            // 320 ms: shorter than this isn't a word
+        private const val NAME_BYTES = SAMPLE_RATE * 2 * 55 / 100
         private const val MISSES = 2                 // in a row, before giving up on a conversation
         private const val MAX_TURNS = 12             // matches conversation.MAX_TURNS
         private const val TURN_TIMEOUT_MS = 120000L  // give up waiting on a stuck turn
@@ -290,9 +292,11 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
         var heardSpeech = before != null
         val stopMs = if (before != null) INTERJECT_STOP_MS else SILENCE_STOP_MS
         var loud = 0
+        var loudest = 0        // the most in a row
+        var name = called      // the end of "hey Crumpet" is still in the air
         before?.forEach { c -> c.forEach { pcm.write(it.toInt() and 0xFF); pcm.write((it.toInt() shr 8) and 0xFF) } }
         var silentSince = 0L
-        val check = EndCheck(context, over = before != null)
+        val check = EndCheck(context, if (before != null) "&over=1" else if (called) "&called=1" else "")
         notThem = false
         check.add(pcm.toByteArray())
         try {
@@ -317,14 +321,21 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                 // A show, or someone else. Whoever just called him by name does get an answer.
                 if (check.verdict == "nobody" && !called) { notThem = true; return null }
                 val silent = (sum.toFloat() / n) < SILENCE_MEAN_ABS
+                if (name && (silent || pcm.size() > NAME_BYTES)) name = false
                 if (silent) {
                     loud = 0
                     if (heardSpeech) {
                         if (silentSince == 0L) silentSince = now
-                        else if (now - silentSince > (if (check.working) ASKED_STOP_MS else stopMs)) break
+                        else if (now - silentSince > (if (check.working) ASKED_STOP_MS else stopMs)) {
+                            // The brain hears no question and there was next to nothing: his own chime, or a click.
+                            if (!called || !check.working || loudest >= WORD_CHUNKS) break
+                            heardSpeech = false
+                            silentSince = 0L
+                        }
                     }
-                } else {
+                } else if (!name) {
                     if (++loud >= SPEECH_CHUNKS) heardSpeech = true
+                    loudest = maxOf(loudest, loud)
                     silentSince = 0L
                 }
             }

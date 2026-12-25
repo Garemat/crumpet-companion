@@ -3,6 +3,7 @@ package io.github.garemat.crumpet.audio
 import android.content.Context
 import io.github.garemat.crumpet.assist.CrumpetInteractionService
 import io.github.garemat.crumpet.assist.ScreenShare
+import io.github.garemat.crumpet.assist.TranscribeService
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -16,6 +17,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -198,6 +200,14 @@ object VoiceSession {
     private suspend fun answer(app: Context, base: String, tok: String, result: VoiceResult, t0: Long) {
         val roundTrip = android.os.SystemClock.elapsedRealtime() - t0
         _endConversation = result.endConversation  // brain's shared policy decides
+        result.transcribe?.let { id ->
+            scope.launch {  // not until he has finished saying so, or that's the first thing in it
+                delay(500)
+                _state.first { it == VoiceState.Idle }
+                delay(300)
+                TranscribeService.start(app, id)
+            }
+        }
         if (result.stream && result.ttsId != null) {
             streamedReply(app, base, tok, result.ttsId, t0)
             return

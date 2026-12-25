@@ -1,5 +1,6 @@
 package io.github.garemat.crumpet.ui.screens
 
+import io.github.garemat.crumpet.assist.TranscribeService
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +50,7 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun TodayScreen(
     vm: AppViewModel, onChat: () -> Unit, onCalendar: () -> Unit, onHealth: () -> Unit, onSettings: () -> Unit,
-    waiting: Int, onInbox: () -> Unit,
+    waiting: Int, onInbox: () -> Unit, onTranscripts: () -> Unit,
 ) {
     val snapshot by vm.snapshot.collectAsStateWithLifecycle()
     val agenda by vm.agenda.collectAsStateWithLifecycle()
@@ -79,6 +80,11 @@ fun TodayScreen(
                     .semantics { contentDescription = "Settings" },
                 active = activity != null,
             )
+        }
+
+        if (TranscribeService.now.collectAsStateWithLifecycle().value != null) {
+            Spacer(Modifier.height(14.dp))
+            RecordingCard()
         }
 
         // Live "currently working on X" strip — visible even when the long turn was started
@@ -150,6 +156,11 @@ fun TodayScreen(
                 Stat(snapshot.protein?.let { "${it}g" }, "protein", Modifier.weight(1f))
             }
         }
+
+        Spacer(Modifier.height(28.dp))
+        SectionTitle("Transcripts")
+        Spacer(Modifier.height(10.dp))
+        SoftCard(onClick = onTranscripts) { Text("Have a conversation written down, with who said what.", color = Ink) }
         Spacer(Modifier.height(20.dp))
     }
 }

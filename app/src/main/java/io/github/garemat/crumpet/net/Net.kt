@@ -9,6 +9,10 @@ import io.github.garemat.crumpet.data.InboxButton
 import io.github.garemat.crumpet.data.InboxCard
 import io.github.garemat.crumpet.data.InboxPress
 import io.github.garemat.crumpet.data.InboxState
+import io.github.garemat.crumpet.data.Transcript
+import io.github.garemat.crumpet.data.TranscriptGot
+import io.github.garemat.crumpet.data.TranscriptList
+import io.github.garemat.crumpet.data.TranscriptRow
 import io.github.garemat.crumpet.data.IngestBatch
 import io.github.garemat.crumpet.data.IngestResult
 import io.github.garemat.crumpet.data.OutMessage
@@ -150,6 +154,44 @@ object Net {
         }
     }
 
+    // ---- transcripts ----
+    suspend fun transcripts(base: String, token: String): List<TranscriptRow> =
+        client.get("$base/transcripts") { header("X-Crumpet-Token", token); timeout { requestTimeoutMillis = 15_000 } }
+            .also { check(it.status.value == 200) }.body<TranscriptList>().transcripts
+
+    suspend fun transcript(base: String, token: String, id: String): Transcript =
+        client.get("$base/transcripts/$id") { header("X-Crumpet-Token", token); timeout { requestTimeoutMillis = 15_000 } }
+            .also { check(it.status.value == 200) }.body()
+
+    suspend fun transcriptStart(base: String, token: String): String =
+        client.post("$base/transcripts") { header("X-Crumpet-Token", token); timeout { requestTimeoutMillis = 10_000 } }
+            .also { check(it.status.value == 200) }.body<Map<String, String>>().getValue("id")
+
+    /** The next piece, [at] samples in. Null = he has finished with this one. */
+    suspend fun transcriptSound(base: String, token: String, id: String, at: Long, pcm: ByteArray): TranscriptGot? {
+        val resp = client.post("$base/transcripts/$id/sound?at=$at") {
+            timeout { requestTimeoutMillis = 60_000; socketTimeoutMillis = 60_000 }
+            header("X-Crumpet-Token", token)
+            contentType(ContentType.Application.OctetStream)
+            setBody(pcm)
+        }
+        if (resp.status.value == 410) return null
+        check(resp.status.value == 200)
+        return resp.body()
+    }
+
+    /** end, delete or rename. False = there's no such transcript. */
+    suspend fun transcriptAct(base: String, token: String, id: String, what: String, old: String = "", new: String = ""): Boolean {
+        val resp = client.post("$base/transcripts/$id/$what") {
+            timeout { requestTimeoutMillis = 15_000 }
+            header("X-Crumpet-Token", token)
+            contentType(ContentType.Application.Json)
+            setBody(mapOf("old" to old, "new" to new))
+        }
+        check(resp.status.value == 200 || resp.status.value == 404)
+        return resp.status.value == 200
+    }
+
     // ---- the Inbox ----
     suspend fun inbox(base: String, token: String): InboxState =
         inboxAnswer(client.get("$base/admin/inbox") { header("X-Crumpet-Token", token); timeout { requestTimeoutMillis = 15_000 } })
@@ -222,7 +264,7 @@ object Net {
                       locked: Boolean = false): VoiceResult {
         if (base.isBlank()) return VoiceResult(false, error = "Not paired.")
         val url = if (stream) "$base/voice?stream=pcm" + (if (screen.isEmpty()) "" else "&screen=$screen") +
-            (if (interject.isEmpty()) "" else "&interject=$interject") + (if (locked) "&locked=1" else "") else "$base/voice"
+            (if (interject.isEmpty()) "" else "&interject=$interject") + (if (locked) "&locked=1" else "") + "&can=transcribe" else "$base/voice"
         return client.post(url) {
             // STT + a full brain turn + TTS — same generous window as /attach.
             timeout {
@@ -238,9 +280,9 @@ object Net {
         }.body()
     }
 
-    /** The next piece of what the mic is hearing ([at] samples came before it): has the user finished? [over]: they're talking over him. */
-    suspend fun ear(base: String, token: String, id: String, at: Int, pcm: ByteArray, over: Boolean): EarResult =
-        client.post("$base/voice/ear/$id?at=$at${if (over) "&over=1" else ""}") {
+    /** The next piece of what the mic is hearing ([at] samples came before it): has the user finished? [how]: "&over=1", they're talking over him; "&called=1", they've just said his name. */
+    suspend fun ear(base: String, token: String, id: String, at: Int, pcm: ByteArray, how: String): EarResult =
+        client.post("$base/voice/ear/$id?at=$at$how") {
             timeout { requestTimeoutMillis = 1500; socketTimeoutMillis = 1500; connectTimeoutMillis = 1500 }
             header("X-Crumpet-Token", token)
             contentType(ContentType.Application.OctetStream)
