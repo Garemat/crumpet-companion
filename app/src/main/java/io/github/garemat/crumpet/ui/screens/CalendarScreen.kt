@@ -50,12 +50,10 @@ import io.github.garemat.crumpet.data.CalEvent
 import io.github.garemat.crumpet.data.day
 import io.github.garemat.crumpet.data.timeLabel
 import io.github.garemat.crumpet.ui.AppViewModel
-import io.github.garemat.crumpet.ui.theme.Bg3
-import io.github.garemat.crumpet.ui.theme.Brass
+import io.github.garemat.crumpet.ui.theme.SurfaceHigh
+import io.github.garemat.crumpet.ui.theme.Green
 import io.github.garemat.crumpet.ui.theme.Coral
-import io.github.garemat.crumpet.ui.theme.Cream
-import io.github.garemat.crumpet.ui.theme.Faint
-import io.github.garemat.crumpet.ui.theme.Jade
+import io.github.garemat.crumpet.ui.theme.Ink
 import io.github.garemat.crumpet.ui.theme.Muted
 import java.time.Instant
 import java.time.LocalDate
@@ -80,14 +78,14 @@ fun CalendarScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Calendar", style = MaterialTheme.typography.headlineMedium, color = Cream)
+                Text("Calendar", style = MaterialTheme.typography.headlineMedium, color = Ink)
                 Text(
                     if (connected) syncedAgo(lastSync) else "Offline — showing what's cached",
-                    color = Muted, fontSize = 12.sp,
+                    color = Muted, fontSize = 13.sp,
                 )
             }
             TextButton(onClick = { showAdd = true }) {
-                Text("+ Add", color = Brass, fontWeight = FontWeight.Bold)
+                Text("+ Add", color = Green, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -95,8 +93,8 @@ fun CalendarScreen(vm: AppViewModel) {
             Spacer(Modifier.height(10.dp))
             SoftCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(note, color = Coral, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = vm::clearCalNote) { Text("Dismiss", color = Faint) }
+                    Text(note, color = Coral, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = vm::clearCalNote) { Text("Dismiss", color = Muted) }
                 }
             }
         }
@@ -108,7 +106,7 @@ fun CalendarScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Add something here, or just ask Crumpet in chat — both land on the same calendar.",
-                    color = Faint, fontSize = 12.sp,
+                    color = Muted, fontSize = 13.sp,
                 )
             }
         } else {
@@ -117,7 +115,7 @@ fun CalendarScreen(vm: AppViewModel) {
                 grouped.forEach { (day, dayEvents) ->
                     item(key = "day-${day}") {
                         Spacer(Modifier.height(10.dp))
-                        Eyebrow(dayLabel(day))
+                        SectionTitle(dayLabel(day))
                         Spacer(Modifier.height(2.dp))
                     }
                     items(dayEvents, key = { "${it.uid}/${it.recurrenceId ?: it.start}" }) { e ->
@@ -134,8 +132,8 @@ fun CalendarScreen(vm: AppViewModel) {
     selected?.let { e ->
         AlertDialog(
             onDismissRequest = { selected = null },
-            containerColor = Bg3,
-            title = { Text(e.summary, color = Cream) },
+            containerColor = SurfaceHigh,
+            title = { Text(e.summary, color = Ink) },
             text = {
                 Column {
                     Text(
@@ -145,15 +143,15 @@ fun CalendarScreen(vm: AppViewModel) {
                     )
                     if (e.notes.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
-                        Text(e.notes, color = Cream, fontSize = 14.sp)
+                        Text(e.notes, color = Ink, fontSize = 14.sp)
                     }
                     if (e.pending) {
                         Spacer(Modifier.height(8.dp))
-                        Text("Queued — lands on the calendar when Crumpet's reachable.", color = Jade, fontSize = 12.sp)
+                        Text("Queued — lands on the calendar when Crumpet's reachable.", color = Green, fontSize = 13.sp)
                     }
                     if (e.recurring && !e.pending) {
                         Spacer(Modifier.height(8.dp))
-                        Text("Repeats — deleting removes every occurrence.", color = Coral, fontSize = 12.sp)
+                        Text("Repeats — deleting removes every occurrence.", color = Coral, fontSize = 13.sp)
                     }
                 }
             },
@@ -163,7 +161,7 @@ fun CalendarScreen(vm: AppViewModel) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selected = null }) { Text("Close", color = Faint) }
+                TextButton(onClick = { selected = null }) { Text("Close", color = Muted) }
             },
         )
     }
@@ -178,18 +176,18 @@ private fun EventRow(e: CalEvent, onClick: () -> Unit) {
     ) {
         Text(
             e.timeLabel().ifBlank { "•" },
-            color = Brass, fontSize = 12.sp, modifier = Modifier.width(56.dp),
+            color = Green, fontSize = 13.sp, modifier = Modifier.width(56.dp),
         )
         Column(Modifier.weight(1f)) {
-            Text(e.summary, color = Cream, fontSize = 14.sp)
+            Text(e.summary, color = Ink, fontSize = 14.sp)
             if (e.notes.isNotBlank()) {
-                Text(ellipsize(e.notes.replace('\n', ' '), 64), color = Faint, fontSize = 11.sp)
+                Text(ellipsize(e.notes.replace('\n', ' '), 64), color = Muted, fontSize = 13.sp)
             }
         }
-        if (e.recurring) Text("↻", color = Muted, fontSize = 13.sp)
+        if (e.recurring) Text("repeats", color = Muted, fontSize = 13.sp)
         if (e.pending) {
             Spacer(Modifier.width(6.dp))
-            Text("queued", color = Jade, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text("queued", color = Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -208,12 +206,12 @@ private fun AddEventSheet(onDismiss: () -> Unit, vm: AppViewModel) {
     var until by remember { mutableStateOf<LocalDate?>(null) }
     var picking by remember { mutableStateOf("") }     // date | time | end | until
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Bg3) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceHigh) {
         Column(
             Modifier.verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp).padding(bottom = 28.dp),
         ) {
-            Eyebrow("Add to calendar")
+            SectionTitle("Add to calendar")
             Spacer(Modifier.height(12.dp))
             SheetField("What is it?", title) { title = it }
             Spacer(Modifier.height(8.dp))
@@ -229,7 +227,7 @@ private fun AddEventSheet(onDismiss: () -> Unit, vm: AppViewModel) {
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Text("All day", color = Muted, fontSize = 12.sp)
+                Text("All day", color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.width(6.dp))
                 Switch(checked = allDay, onCheckedChange = { allDay = it })
             }
@@ -238,7 +236,7 @@ private fun AddEventSheet(onDismiss: () -> Unit, vm: AppViewModel) {
             SheetField("Notes (optional)", notes, singleLine = false) { notes = it }
 
             Spacer(Modifier.height(14.dp))
-            Eyebrow("Repeats")
+            SectionTitle("Repeats")
             Spacer(Modifier.height(8.dp))
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -272,7 +270,7 @@ private fun AddEventSheet(onDismiss: () -> Unit, vm: AppViewModel) {
                         until?.format(DateTimeFormatter.ofPattern("'until' d MMM")) ?: "Until (optional)",
                     ) { picking = "until" }
                     if (until != null) {
-                        TextButton(onClick = { until = null }) { Text("clear", color = Faint, fontSize = 11.sp) }
+                        TextButton(onClick = { until = null }) { Text("clear", color = Muted, fontSize = 13.sp) }
                     }
                 }
             }
@@ -295,11 +293,11 @@ private fun AddEventSheet(onDismiss: () -> Unit, vm: AppViewModel) {
                 },
                 enabled = ready,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Brass, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black),
             ) { Text(if (allDay) "Add" else "Add" + (time.takeIf { it.isNotBlank() }?.let { " at $it" } ?: ""), fontWeight = FontWeight.Bold) }
             Text(
                 "Goes straight to your real calendar — offline it queues and sends itself later.",
-                color = Faint, fontSize = 11.sp,
+                color = Muted, fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
         }
@@ -320,7 +318,7 @@ private fun AddEventSheet(onDismiss: () -> Unit, vm: AppViewModel) {
                             if (picking == "until") until = picked else date = picked
                         }
                         picking = ""
-                    }) { Text("OK", color = Brass) }
+                    }) { Text("OK", color = Green) }
                 },
             ) { DatePicker(state = state) }
         }
@@ -328,17 +326,17 @@ private fun AddEventSheet(onDismiss: () -> Unit, vm: AppViewModel) {
             val state = rememberTimePickerState(is24Hour = true)
             AlertDialog(
                 onDismissRequest = { picking = "" },
-                containerColor = Bg3,
+                containerColor = SurfaceHigh,
                 text = { TimePicker(state = state) },
                 confirmButton = {
                     TextButton(onClick = {
                         val hhmm = "%02d:%02d".format(state.hour, state.minute)
                         if (picking == "end") endTime = hhmm else time = hhmm
                         picking = ""
-                    }) { Text("OK", color = Brass) }
+                    }) { Text("OK", color = Green) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { picking = "" }) { Text("Cancel", color = Faint) }
+                    TextButton(onClick = { picking = "" }) { Text("Cancel", color = Muted) }
                 },
             )
         }
@@ -350,16 +348,16 @@ private fun SheetField(label: String, value: String, singleLine: Boolean = true,
     TextField(
         value = value,
         onValueChange = onChange,
-        label = { Text(label, fontSize = 12.sp) },
+        label = { Text(label, fontSize = 13.sp) },
         singleLine = singleLine,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = Bg3.copy(alpha = 0.5f),
-            unfocusedContainerColor = Bg3.copy(alpha = 0.5f),
-            focusedTextColor = Cream,
-            unfocusedTextColor = Cream,
-            focusedLabelColor = Brass,
-            unfocusedLabelColor = Faint,
+            focusedContainerColor = SurfaceHigh.copy(alpha = 0.5f),
+            unfocusedContainerColor = SurfaceHigh.copy(alpha = 0.5f),
+            focusedTextColor = Ink,
+            unfocusedTextColor = Ink,
+            focusedLabelColor = Green,
+            unfocusedLabelColor = Muted,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
         ),
@@ -370,7 +368,7 @@ private fun SheetField(label: String, value: String, singleLine: Boolean = true,
 private fun PickerPill(label: String, onClick: () -> Unit) {
     Text(
         label,
-        color = Brass, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        color = Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 7.dp),
     )
@@ -381,9 +379,9 @@ private fun RepeatChip(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label, fontSize = 11.sp) },
+        label = { Text(label, fontSize = 13.sp) },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = Brass,
+            selectedContainerColor = Green,
             selectedLabelColor = Color.Black,
             labelColor = Muted,
         ),
@@ -394,8 +392,8 @@ private fun dayLabel(day: LocalDate?): String {
     day ?: return "Sometime"
     val today = LocalDate.now()
     val prefix = when (day) {
-        today -> "Today — "
-        today.plusDays(1) -> "Tomorrow — "
+        today -> "Today, "
+        today.plusDays(1) -> "Tomorrow, "
         else -> ""
     }
     return prefix + day.format(DateTimeFormatter.ofPattern("EEE d MMM"))

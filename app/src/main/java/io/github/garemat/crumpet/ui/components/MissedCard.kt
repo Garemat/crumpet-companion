@@ -33,11 +33,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.notify.NotificationReader
-import io.github.garemat.crumpet.ui.theme.Brass
-import io.github.garemat.crumpet.ui.theme.Cream
-import io.github.garemat.crumpet.ui.theme.Faint
-import io.github.garemat.crumpet.ui.theme.Jade
-import io.github.garemat.crumpet.ui.theme.Ok
+import io.github.garemat.crumpet.ui.theme.Green
+import io.github.garemat.crumpet.ui.theme.Ink
+import io.github.garemat.crumpet.ui.theme.Muted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,14 +56,14 @@ fun MissedCard() {
     var picking by remember { mutableStateOf(false) }
 
     Column {
-        Text("What have I missed?", color = Cream, style = MaterialTheme.typography.titleMedium)
+        Text("What have I missed?", color = Ink, style = MaterialTheme.typography.titleMedium)
         Text(
             when {
                 !access -> "Ask Crumpet what you've missed and he reads your waiting notifications, from the apps you pick."
                 chosen.isEmpty() -> "Now pick the apps he can read."
                 else -> "He can read ${chosen.size} app${if (chosen.size == 1) "" else "s"}, only when you ask."
             },
-            color = if (access && chosen.isNotEmpty()) Ok else Faint, fontSize = 11.sp,
+            color = if (access && chosen.isNotEmpty()) Green else Muted, fontSize = 13.sp,
         )
         Spacer(Modifier.height(10.dp))
         if (!access) {
@@ -82,11 +80,11 @@ fun MissedCard() {
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Allow notification access", color = Jade) }
+            ) { Text("Allow notification access", color = Green) }
             Spacer(Modifier.height(6.dp))
             Text(
                 "Greyed out? Open App info below, tap ⋮ at the top, then \"Allow restricted settings\".",
-                color = Faint, fontSize = 11.sp,
+                color = Muted, fontSize = 13.sp,
             )
             OutlinedButton(
                 onClick = {
@@ -94,10 +92,10 @@ fun MissedCard() {
                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("App info", color = Jade) }
+            ) { Text("App info", color = Green) }
         } else {
             OutlinedButton(onClick = { picking = !picking }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (picking) "Done" else "Choose apps", color = Jade)
+                Text(if (picking) "Done" else "Choose apps", color = Green)
             }
             if (picking) {
                 val apps by produceState(emptyList<Pair<String, String>>()) {
@@ -110,28 +108,28 @@ fun MissedCard() {
                         Modifier.fillMaxWidth().clickable(onClick = toggle),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(on, onCheckedChange = { toggle() }, colors = CheckboxDefaults.colors(checkedColor = Brass))
-                        Text(label, color = Cream, fontSize = 14.sp)
+                        Checkbox(on, onCheckedChange = { toggle() }, colors = CheckboxDefaults.colors(checkedColor = Green))
+                        Text(label, color = Ink, fontSize = 14.sp)
                     }
                 }
             }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Even when the phone is locked", color = Cream, fontSize = 14.sp)
-                    Text("Anyone in earshot could ask.", color = Faint, fontSize = 11.sp)
+                    Text("Even when the phone is locked", color = Ink, fontSize = 14.sp)
+                    Text("Anyone in earshot could ask.", color = Muted, fontSize = 13.sp)
                 }
                 Switch(
                     checked = whileLocked,
                     onCheckedChange = { on -> scope.launch { prefs.setNotificationsWhileLocked(on) } },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Brass),
+                    colors = SwitchDefaults.colors(checkedTrackColor = Green),
                 )
             }
         }
         Spacer(Modifier.height(10.dp))
         Text(
             "Read on your own PC, never by Claude. Banking and password apps can't be picked, and login codes are left out.",
-            color = Faint, fontSize = 11.sp,
+            color = Muted, fontSize = 13.sp,
         )
     }
 }

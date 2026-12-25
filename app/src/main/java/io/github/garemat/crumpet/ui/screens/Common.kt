@@ -1,7 +1,6 @@
 package io.github.garemat.crumpet.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,36 +19,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.garemat.crumpet.ui.theme.Bg2
-import io.github.garemat.crumpet.ui.theme.Bg3
-import io.github.garemat.crumpet.ui.theme.Brass
-import io.github.garemat.crumpet.ui.theme.Line
+import io.github.garemat.crumpet.ui.theme.Surface
+import io.github.garemat.crumpet.ui.theme.SurfaceHigh
+import io.github.garemat.crumpet.ui.theme.Ink
 
 @Composable
-fun Eyebrow(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text.uppercase(),
-        color = Brass,
-        fontSize = 9.5.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 2.4.sp,
-        modifier = modifier,
-    )
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.titleLarge, color = Ink, modifier = modifier)
 }
 
 @Composable
 fun SoftCard(
     modifier: Modifier = Modifier,
-    fill: Color = Bg2,
+    fill: Color = Surface,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(fill)
-            .border(1.dp, Line, RoundedCornerShape(22.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(18.dp),
         content = content,
@@ -62,7 +53,7 @@ fun Meter(fraction: Float, color: Color, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .height(5.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(Bg3),
+            .background(SurfaceHigh),
     ) {
         Box(
             Modifier

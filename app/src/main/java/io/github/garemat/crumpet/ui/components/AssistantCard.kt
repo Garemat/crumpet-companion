@@ -32,12 +32,9 @@ import io.github.garemat.crumpet.assist.CrumpetInteractionService
 import io.github.garemat.crumpet.assist.Ear
 import io.github.garemat.crumpet.assist.ListenService
 import io.github.garemat.crumpet.data.Prefs
-import io.github.garemat.crumpet.ui.theme.Brass
-import io.github.garemat.crumpet.ui.theme.Cream
-import io.github.garemat.crumpet.ui.theme.Faint
-import io.github.garemat.crumpet.ui.theme.Jade
+import io.github.garemat.crumpet.ui.theme.Green
+import io.github.garemat.crumpet.ui.theme.Ink
 import io.github.garemat.crumpet.ui.theme.Muted
-import io.github.garemat.crumpet.ui.theme.Ok
 
 /** Settings for Crumpet as the phone's assistant. Order matters: Android only allows background
  *  listening for the chosen assistant, so the switch waits for that. */
@@ -60,12 +57,12 @@ fun AssistantCard() {
     }
 
     Column {
-        Text("Phone assistant", color = Cream, style = MaterialTheme.typography.titleMedium)
+        Text("Phone assistant", color = Ink, style = MaterialTheme.typography.titleMedium)
         Text(
             if (chosen) "Hold the power button, or swipe up from a corner, to talk to Crumpet over any app."
             else if (AssistantLostReceiver.isLost(context)) AssistantLostReceiver.HOW
             else "Make Crumpet the phone's assistant, so he opens over any app and can see it when you ask.",
-            color = if (chosen) Ok else Faint, fontSize = 11.sp,
+            color = if (chosen) Green else Muted, fontSize = 13.sp,
         )
         if (!chosen) {
             Spacer(Modifier.height(10.dp))
@@ -76,15 +73,15 @@ fun AssistantCard() {
                     } else micOnly.launch(Manifest.permission.RECORD_AUDIO)
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Choose Crumpet as assistant", color = Jade) }
+            ) { Text("Choose Crumpet as assistant", color = Green) }
         }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Always listen for \"hey crumpet\"", color = Cream, style = MaterialTheme.typography.titleMedium)
+                Text("Always listen for \"hey crumpet\"", color = Ink, style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Works with the app closed and the screen off. Uses battery all day.",
-                    color = Faint, fontSize = 11.sp,
+                    color = Muted, fontSize = 13.sp,
                 )
             }
             Switch(
@@ -94,17 +91,17 @@ fun AssistantCard() {
                     if (on && !CrumpetInteractionService.hasMic(context)) mic.launch(Manifest.permission.RECORD_AUDIO)
                     else ListenService.setEnabled(context, on)
                 },
-                colors = SwitchDefaults.colors(checkedTrackColor = Brass),
+                colors = SwitchDefaults.colors(checkedTrackColor = Green),
             )
         }
         problem?.let {
             Spacer(Modifier.height(8.dp))
-            Text("Can't hear at the moment: $it", color = Muted, fontSize = 12.sp)
+            Text("Can't hear at the moment: $it", color = Muted, fontSize = 13.sp)
         }
         Spacer(Modifier.height(12.dp))
         Text(
             "Your screen is only sent when you ask about it. Banking and password apps never are.",
-            color = Faint, fontSize = 11.sp,
+            color = Muted, fontSize = 13.sp,
         )
     }
 }

@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.ui.AppViewModel
-import io.github.garemat.crumpet.ui.theme.Cream
+import io.github.garemat.crumpet.ui.theme.Ink
 import io.github.garemat.crumpet.ui.theme.Muted
 import org.json.JSONObject
 
@@ -67,7 +67,7 @@ fun WebAppsScreen(vm: AppViewModel) {
 
     if (failed) {
         Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center) {
-            Text("Can't reach Crumpet's apps", style = MaterialTheme.typography.titleLarge, color = Cream)
+            Text("Can't reach Crumpet's apps", style = MaterialTheme.typography.titleLarge, color = Ink)
             Spacer(Modifier.height(8.dp))
             Text("They need WireGuard on and your PC awake.", color = Muted)
             Spacer(Modifier.height(16.dp))
