@@ -100,7 +100,7 @@ fun SetupScreen(
                 Text(status, color = if (connected) Ok else Muted)
             }
             Spacer(Modifier.height(14.dp))
-            Field("Brain address (e.g. http://10.0.0.1:8810)", url) { url = it }
+            Field("Brain address (e.g. http://10.99.0.1:8810)", url) { url = it }
             Spacer(Modifier.height(10.dp))
             Field("Device token", token, password = true) { token = it }
             Spacer(Modifier.height(14.dp))

@@ -17,6 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 SHOTS = HERE / "shots"
+TUNNEL = "10.99.0.1"
 problems: list[str] = []
 
 
@@ -97,7 +98,7 @@ def tab(name):
 
 def pair():
     tab("Settings")
-    for n, words in enumerate(("http://127.0.0.1:8810", "smoke-token")):
+    for n, words in enumerate((f"http://{TUNNEL}:8810", "smoke-token")):
         fields = [box for _, kind, box in screen() if kind.endswith("EditText")]
         tap(fields[n])
         sh("input", "text", words)
@@ -197,7 +198,13 @@ def main():
     server = subprocess.Popen([sys.executable, str(HERE / "brain.py")])
     try:
         adb("wait-for-device")
-        adb("reverse", "tcp:8810", "tcp:8810")
+        # The app allows plain HTTP to the WireGuard address alone, so that address leads to the pretend brain (10.0.2.2 is this PC).
+        adb("root")
+        adb("wait-for-device")
+        time.sleep(1)
+        route = ("iptables", "-t", "nat", "-A", "OUTPUT", "-p", "tcp", "-d", TUNNEL, "-j", "DNAT", "--to-destination", "10.0.2.2")
+        if said := sh(*route).strip():
+            sys.exit(f"FAIL couldn't set up the virtual phone's network: {said}")
         adb("uninstall", PACKAGE)
         adb("logcat", "-c")
         install(args.over or args.apk)
