@@ -16,8 +16,9 @@ import java.io.ByteArrayOutputStream
  *  while Crumpet is idle, and on "hey crumpet" chirps, captures the utterance with
  *  silence endpointing, and hands the WAV to [VoiceSession]. Who may keep it running (and
  *  when) is assist/Ear's business; [onStart] fires as each conversation begins.
- *  The mic is muted (read-and-discard) while a turn is in flight, plus a short tail
- *  after Crumpet speaks so his own voice can't wake him (the satellites' echo guard). */
+ *  The mic is left alone while he thinks. While he speaks, a conversation listens for the user
+ *  talking over him ([TalkOver]); the wake word outside one waits out a short tail first, so his
+ *  own voice can't wake him (the satellites' echo guard). */
 class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord: Boolean) -> Unit = {}) {
 
     companion object {
@@ -26,8 +27,11 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
         private const val SILENCE_STOP_MS = 1300L    // quiet this long after speech = done
         private const val SPEECH_WAIT_MS = 6000L     // first utterance: woke but said nothing = stand down
         private const val FOLLOWUP_WAIT_MS = 8000L   // follow-up: silence this long ends the chat (brain's FOLLOWUP_WINDOW)
-        private const val UTTERANCE_CAP_MS = 15000L  // satellite UTTERANCE_TIMEOUT
+        private const val UTTERANCE_CAP_MS = 30000L  // people do go on; the brain spots a podcast (core/hearing.py)
         private const val ECHO_TAIL_MS = 1000L       // deaf period after Crumpet's own voice
+        private const val INTERJECT_STOP_MS = 900L   // he's been cut off and is waiting, so answer sooner
+        private const val SPEECH_CHUNKS = 2          // one loud chunk is the click of the mic opening
+        private const val MISSES = 2                 // in a row, before giving up on a conversation
         private const val MAX_TURNS = 12             // matches conversation.MAX_TURNS
         private const val TURN_TIMEOUT_MS = 120000L  // give up waiting on a stuck turn
         private const val DEAD_READS = 125           // 10 s of exact zeros
@@ -35,6 +39,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
     }
 
     private var thread: Thread? = null
+    private val talkOver = TalkOver()
     @Volatile private var running = false
 
     /** True while capturing an utterance after a wake word (the "I'm listening" UI). */
@@ -154,7 +159,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                     onStart(woken)
                     chirp()
                     try {
-                        converse(record, chunk)  // the whole back-and-forth, until silence or "no follow up"
+                        converse(record, chunk, detector)  // the whole back-and-forth, until silence or "no follow up"
                     } finally {
                         _conversing.value = false
                     }
@@ -181,33 +186,106 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
      *  then follow-ups with NO wake word, until the user goes quiet for the follow-up window
      *  or the brain's shared policy says they closed it ("no follow up"). Runs on the loop
      *  thread; the mic isn't read during a turn (that's the freeze guard). */
-    private fun converse(record: AudioRecord, chunk: ShortArray) {
+    private fun converse(record: AudioRecord, chunk: ShortArray, detector: WakeWordDetector) {
+        var misses = 0
         for (t in 0 until MAX_TURNS) {
             if (!running || dismissed) return
             val speechWait = if (t == 0) SPEECH_WAIT_MS else FOLLOWUP_WAIT_MS
             val wav = capture(record, chunk, speechWait) ?: return  // silence → conversation over
             VoiceSession.sendWav(context, wav)
-            // Wait out the turn WITHOUT touching the mic (playback holds audio focus).
-            val waitStart = SystemClock.elapsedRealtime()
+            // Wait out the thinking WITHOUT touching the mic; once he speaks, listen for being cut off.
+            var waitStart = SystemClock.elapsedRealtime()
             while (running && !dismissed && VoiceSession.state.value != VoiceState.Idle &&
                 SystemClock.elapsedRealtime() - waitStart < TURN_TIMEOUT_MS
             ) {
-                Thread.sleep(50)
+                if (VoiceSession.canTalkOver && listenOver(record, chunk, detector)) waitStart = SystemClock.elapsedRealtime()
+                else Thread.sleep(50)
             }
-            if (!running || dismissed || VoiceSession.lastTurnEndedConversation) return  // stop phrase / miss / error
+            if (!running || dismissed) return
+            if (VoiceSession.lastTurnMissed && ++misses < MISSES) { reopen(record); continue }
+            if (!VoiceSession.lastTurnMissed) misses = 0
+            if (VoiceSession.lastTurnEndedConversation) return  // stop phrase / miss / error
             Thread.sleep(SETTLE_MS)  // let Crumpet's audio tail settle before we listen again
             reopen(record)
         }
     }
 
+    /** Listen while he speaks. True once the user has cut him off (his next answer may already be on its way), false
+     *  when he finishes, or the mic won't be read: he's simply not interruptible then. */
+    private fun listenOver(record: AudioRecord, chunk: ShortArray, detector: WakeWordDetector): Boolean {
+        try {
+            reopen(record)
+            detector.reset()
+            talkOver.begin()
+            val before = ArrayDeque<ShortArray>()  // the start of what they said, from before we were sure
+            var skip = 5                           // the click of the mic opening
+            while (running && !dismissed && VoiceSession.canTalkOver) {
+                val n = record.read(chunk, 0, chunk.size)
+                if (n < 0) return waitForSilence()
+                if (n < chunk.size || skip-- > 0) continue
+                if (detector.accept(chunk)) {
+                    Log.d("VoiceTiming", "called by name while speaking")
+                    VoiceSession.interrupt()  // the conversation carries on: he's listening again
+                    return true
+                }
+                before.addLast(chunk.copyOf())
+                if (before.size > 6) before.removeFirst()
+                if (!talkOver.hears(level(chunk, n), PcmStreamPlayer.level())) continue
+                PcmStreamPlayer.pause()
+                Log.d("VoiceTiming", "talked over: paused")
+                val wav = capture(record, chunk, 0L, before)
+                before.clear()
+                when (if (wav == null) VoiceSession.Interjection.Nothing else takenIn(wav)) {
+                    VoiceSession.Interjection.Cut -> return true
+                    VoiceSession.Interjection.OwnVoice -> talkOver.wrong()
+                    VoiceSession.Interjection.Nothing -> talkOver.begin()
+                }
+                PcmStreamPlayer.resume()
+                Log.d("VoiceTiming", "carrying on")
+            }
+            return false
+        } finally {
+            VoiceSession.ears = talkOver.summary()
+            detector.reset()
+        }
+    }
+
+    private fun waitForSilence(): Boolean {
+        Log.w("HandsFree", "can't listen while speaking")
+        while (running && !dismissed && VoiceSession.canTalkOver) Thread.sleep(50)
+        return false
+    }
+
+    private fun takenIn(wav: ByteArray): VoiceSession.Interjection {
+        val answer = VoiceSession.interject(context, wav)
+        while (!answer.isCompleted) {
+            if (!running || dismissed) { answer.cancel(); return VoiceSession.Interjection.Nothing }
+            Thread.sleep(20)
+        }
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        return if (answer.isCancelled) VoiceSession.Interjection.Nothing else answer.getCompleted()
+    }
+
+    private fun level(chunk: ShortArray, n: Int): Float {
+        var sum = 0L
+        for (i in 0 until n) sum += chunk[i].toInt().let { if (it >= 0) it else -it }
+        return sum.toFloat() / n / 32768f
+    }
+
     /** Post-wake capture with the satellite path's endpointing: wait for speech up to
      *  [speechWaitMs] (or give up — a false wake / an ended conversation), then stop after a
-     *  silence gap, hard-capped. Returns WAV, or null when no speech came. */
-    private fun capture(record: AudioRecord, chunk: ShortArray, speechWaitMs: Long): ByteArray? {
+     *  silence gap, hard-capped. Returns WAV, or null when no speech came. With [before], they're
+     *  already talking (over him), and this is how it began. */
+    private fun capture(
+        record: AudioRecord, chunk: ShortArray, speechWaitMs: Long, before: Collection<ShortArray>? = null,
+    ): ByteArray? {
         _listening.value = true
         val pcm = ByteArrayOutputStream()
         val started = SystemClock.elapsedRealtime()
-        var heardSpeech = false
+        var heardSpeech = before != null
+        val stopMs = if (before != null) INTERJECT_STOP_MS else SILENCE_STOP_MS
+        var loud = 0
+        before?.forEach { c -> c.forEach { pcm.write(it.toInt() and 0xFF); pcm.write((it.toInt() shr 8) and 0xFF) } }
         var silentSince = 0L
         try {
             while (running) {
@@ -226,12 +304,13 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                 }
                 val silent = (sum.toFloat() / n) < SILENCE_MEAN_ABS
                 if (silent) {
+                    loud = 0
                     if (heardSpeech) {
                         if (silentSince == 0L) silentSince = now
-                        else if (now - silentSince > SILENCE_STOP_MS) break
+                        else if (now - silentSince > stopMs) break
                     }
                 } else {
-                    heardSpeech = true
+                    if (++loud >= SPEECH_CHUNKS) heardSpeech = true
                     silentSince = 0L
                 }
             }

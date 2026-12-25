@@ -5,9 +5,13 @@ import io.github.garemat.crumpet.assist.ScreenShare
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.github.garemat.crumpet.data.VoiceResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +49,20 @@ object VoiceSession {
     private var _endConversation = false
     val lastTurnEndedConversation: Boolean get() = _endConversation
 
+    /** Nothing was made out, as opposed to the user ending it or something failing. */
+    @Volatile
+    var lastTurnMissed = false
+        private set
+
+    /** The reply being spoken, while it can be paused and talked over. */
+    @Volatile
+    private var speaking: String? = null
+    val canTalkOver: Boolean get() = speaking != null && _state.value == VoiceState.Speaking
+
+    /** How listening while he talks has been going, for the brain's log: no other way to see it on a real phone. */
+    @Volatile
+    var ears = ""
+
     /** First tap records, second tap sends. The finished turn's chat lines arrive via the
      *  `exchange` frame (the brain doesn't skip the asker for /voice — this surface writes
      *  no chat lines itself). Callers gate this behind the RECORD_AUDIO grant. */
@@ -73,6 +91,7 @@ object VoiceSession {
     fun interrupt() {
         turnJob?.cancel()
         turnJob = null
+        speaking = null
         if (_state.value == VoiceState.Recording) recorder.stop()  // drop the capture — mic off
         TtsPlayer.stop()
         PcmStreamPlayer.stop()
@@ -97,10 +116,49 @@ object VoiceSession {
     fun sendWav(context: Context, wav: ByteArray) {
         if (_state.value != VoiceState.Idle) return
         _note.value = null
+        lastTurnMissed = false
         _endConversation = true                 // pessimistic until a turn completes cleanly
         _state.value = VoiceState.Thinking      // set here (sync) so a waiting loop sees non-Idle at once
         turnJob = scope.launch { turn(context.applicationContext, wav) }
     }
+
+    enum class Interjection { Cut, Nothing, OwnVoice }
+
+    /** The user talked over him: playback is paused and [wav] is what they said. Cut: he has dropped what he was saying.
+     *  Otherwise he should carry on: they only said "yeah", or it was his own voice. */
+    fun interject(context: Context, wav: ByteArray): Deferred<Interjection> = scope.async {
+        val app = context.applicationContext
+        val over = speaking ?: return@async Interjection.Nothing
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val (base, tok, _) = Prefs(app).config()
+        val result = try {
+            ask(base, tok, wav, over)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return@async Interjection.Nothing
+        }
+        if (!result.ok) return@async if (result.error == "own voice") Interjection.OwnVoice else Interjection.Nothing
+        interrupt()
+        _note.value = null
+        _endConversation = true
+        _state.value = VoiceState.Thinking
+        turnJob = scope.launch { answer(app, base, tok, result, t0) }
+        Interjection.Cut
+    }
+
+    /** Send what was said; if the brain wants the screen for it, send that too. */
+    private suspend fun ask(base: String, tok: String, wav: ByteArray, over: String = ""): VoiceResult =
+        withContext(Dispatchers.IO) {
+            val screen = ScreenShare.status()
+            val refused = screen != ScreenShare.NONE && screen != ScreenShare.AVAILABLE
+            val r = Net.voice(base, tok, wav, stream = true, screen = screen,
+                screenDetail = if (refused) ScreenShare.detail() else "", interject = over, ears = ears)
+            // The brain heard a question about the screen: only now does the screenshot leave.
+            r.needScreen?.let { id ->
+                Net.voiceScreen(base, tok, id, ScreenShare.jpeg() ?: error("the screenshot is gone"))
+            } ?: r
+        }
 
     private suspend fun turn(app: Context, wav: ByteArray) {
         _state.value = VoiceState.Thinking
@@ -109,21 +167,12 @@ object VoiceSession {
         // flagged. `adb logcat -s VoiceTiming` shows the whole chain across both halves.
         val t0 = android.os.SystemClock.elapsedRealtime()
         val result = runCatching {
-            withContext(Dispatchers.IO) { 
-                val screen = ScreenShare.status()
-                val refused = screen != ScreenShare.NONE && screen != ScreenShare.AVAILABLE
-                val r = Net.voice(base, tok, wav, stream = true, screen = screen,
-                    screenDetail = if (refused) ScreenShare.detail() else "")
-                // The brain heard a question about the screen: only now does the screenshot leave.
-                r.needScreen?.let { id ->
-                    Net.voiceScreen(base, tok, id, ScreenShare.jpeg() ?: error("the screenshot is gone"))
-                } ?: r
-            }
+            ask(base, tok, wav)
         }.getOrElse { e ->
             // A deliberate interrupt() — die quietly, never surface a note for it.
             // (runCatching swallows CancellationException; rethrowing keeps the
             // coroutine's cancellation semantics honest.)
-            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is CancellationException) throw e
             // A timeout isn't a failure: the brain finishes the turn anyway and the reply
             // lands in chat via its exchange frame — only the spoken audio is lost. Common
             // while a game holds the GPU (cold partial-CPU loads, turns queueing).
@@ -134,12 +183,17 @@ object VoiceSession {
             _state.value = VoiceState.Idle
             return
         }
-        val roundTrip = android.os.SystemClock.elapsedRealtime() - t0
         if (!result.ok) {
+            lastTurnMissed = result.error == "nothing heard"
             _note.value = "Didn't catch that — try again?"
             _state.value = VoiceState.Idle
             return  // _endConversation stays true — don't chain a follow-up after a miss
         }
+        answer(app, base, tok, result, t0)
+    }
+
+    private suspend fun answer(app: Context, base: String, tok: String, result: VoiceResult, t0: Long) {
+        val roundTrip = android.os.SystemClock.elapsedRealtime() - t0
         _endConversation = result.endConversation  // brain's shared policy decides
         if (result.stream && result.ttsId != null) {
             streamedReply(app, base, tok, result.ttsId, t0)
@@ -148,7 +202,7 @@ object VoiceSession {
         val tts = result.ttsId?.let { id ->
             withContext(Dispatchers.IO) {
                 runCatching { Net.fetchTts(base, tok, id) }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                    .onFailure { if (it is CancellationException) throw it }
                     .getOrNull()
             }
         }
@@ -192,6 +246,7 @@ object VoiceSession {
                     onChunk = { buf, len ->
                         if (firstAudioMs < 0) {
                             firstAudioMs = android.os.SystemClock.elapsedRealtime() - t0
+                            speaking = id
                             _state.value = VoiceState.Speaking
                         }
                         PcmStreamPlayer.write(buf, len)
@@ -199,7 +254,7 @@ object VoiceSession {
             }
         }
         outcome.onFailure { e ->
-            if (e is kotlinx.coroutines.CancellationException) throw e  // interrupt() — die quietly
+            if (e is CancellationException) throw e  // interrupt() — die quietly
             android.util.Log.w("VoiceSession", "TTS stream failed: ${e.message}")
             _note.value = if (firstAudioMs < 0)
                 "Taking me a while — the answer will land in chat when it's ready."
@@ -211,6 +266,7 @@ object VoiceSession {
             "streamed: first audio=${if (firstAudioMs < 0) "none" else "${firstAudioMs}ms"}, " +
                 "turn done=${android.os.SystemClock.elapsedRealtime() - t0}ms",
         )
+        speaking = null
         _state.value = VoiceState.Idle
     }
 
