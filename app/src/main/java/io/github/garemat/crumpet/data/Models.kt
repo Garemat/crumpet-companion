@@ -60,6 +60,10 @@ data class VoiceResult(
     @SerialName("end_conversation") val endConversation: Boolean = false,
 )
 
+/** [verdict]: "more" | "done" | "nobody". Empty from a brain that doesn't do this. */
+@Serializable
+data class EarResult(val verdict: String = "")
+
 // ---- chat gateway frames (mirror crumpet/gateway/chat_ws.py) ----
 @Serializable
 data class OutMessage(val type: String = "message", val text: String)
@@ -88,6 +92,7 @@ data class InFrame(
 ) {
     val pushId: Int? get() = id?.intOrNull                              // push / dismiss frames
     val fileId: String? get() = id?.takeIf { it.isString }?.content     // file frames
+    val liveId: String? get() = fileId                                  // live / exchange frames: one voice turn
     val actionId: String? get() = fileId                                // action frames (same shape)
 }
 
@@ -135,6 +140,7 @@ data class ChatLine(
     val fileId: String? = null,   // set on lines carrying a file Crumpet sent (chart/photo/…)
     val fileName: String? = null,
     val mime: String? = null,
+    val live: String? = null,     // a voice turn still going on: replaced by its exchange frame
 )
 
 /** A user message queued for delivery (persisted outbox — survives restarts and offline gaps). */

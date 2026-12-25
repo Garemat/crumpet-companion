@@ -38,6 +38,11 @@ async def chat(request):
         if frame.get("text"):
             seen["messages"].append(frame["text"])
             await ws.send_json(dict(type="reply", text="Heard you: " + frame["text"]))
+            if frame["text"] == "talk":  # as if by voice: it shows up while it's happening
+                await ws.send_json(dict(type="live", id="t1", source="app-voice", user="is it raining"))
+                await ws.send_json(dict(type="live", id="t1", source="app-voice", reply="Only a drizzle."))
+                await asyncio.sleep(9)
+                await ws.send_json(dict(type="exchange", id="t1", source="app-voice", user="is it raining", reply="Only a drizzle. Take a coat."))
     return ws
 
 

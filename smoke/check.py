@@ -161,6 +161,13 @@ def use_it():
         if check(send, "Chat has a send button"):
             tap(send)
             check(see("Heard you: smoke test"), "a message gets a reply")
+            # A voice turn shows up while it's going on, and is then replaced by the finished one.
+            tap([b for _, kind, b in screen() if kind.endswith("EditText")][-1])
+            sh("input", "text", "talk")
+            tap(see("Send", 4))
+            check(see("is it raining", 4) and see("Only a drizzle.", 2), "a voice turn shows up as it happens")
+            check(see("Take a coat", 14), "the whole answer takes its place")
+            check(sum("Only a drizzle" in text for text, *_ in screen()) == 1, "and it's there once")
         sh("input", "keyevent", "111")
         time.sleep(.5)
     shot("chat")

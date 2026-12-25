@@ -1,0 +1,31 @@
+package io.github.garemat.crumpet.ui
+
+import io.github.garemat.crumpet.data.ChatLine
+
+/** A voice turn in the chat while it's going on: what he heard, then his answer as he says it. */
+object LiveChat {
+    fun add(lines: List<ChatLine>, id: String, user: String?, reply: String?, source: String?): List<ChatLine> {
+        var out = lines
+        if (!user.isNullOrBlank()) {
+            // Asked again with a screenshot, it's the same question under a new id.
+            out = out.filterNot { it.live != null && !it.fromCrumpet && it.text == user } + ChatLine(false, user, source, live = id)
+        }
+        if (!reply.isNullOrBlank()) {
+            val said = ChatLine(true, reply, source, live = id)
+            val at = out.indexOfFirst { it.live == id && it.fromCrumpet }
+            out = if (at < 0) out + said else out.toMutableList().also { it[at] = said }
+        }
+        return out
+    }
+
+    /** The turn is over: the real lines take the live ones' place, even if the next turn has already begun. */
+    fun finish(lines: List<ChatLine>, id: String?, user: String?, reply: String?, source: String?): List<ChatLine> {
+        val real = listOfNotNull(
+            user?.takeIf { it.isNotBlank() }?.let { ChatLine(false, it, source) },
+            reply?.takeIf { it.isNotBlank() }?.let { ChatLine(true, it, source) },
+        )
+        val at = if (id == null) -1 else lines.indexOfFirst { it.live == id }
+        if (at < 0) return lines + real
+        return lines.take(at) + real + lines.drop(at).filter { it.live != id }
+    }
+}

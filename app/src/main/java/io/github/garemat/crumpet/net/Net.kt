@@ -15,6 +15,7 @@ import io.github.garemat.crumpet.data.OutMessage
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.data.PresenceBatch
 import io.github.garemat.crumpet.data.PresenceResult
+import io.github.garemat.crumpet.data.EarResult
 import io.github.garemat.crumpet.data.VoiceResult
 import io.github.garemat.crumpet.geo.PresenceEvent
 import io.ktor.client.HttpClient
@@ -235,6 +236,15 @@ object Net {
             setBody(wav)
         }.body()
     }
+
+    /** The next piece of what the mic is hearing ([at] samples came before it): has the user finished? [over]: they're talking over him. */
+    suspend fun ear(base: String, token: String, id: String, at: Int, pcm: ByteArray, over: Boolean): EarResult =
+        client.post("$base/voice/ear/$id?at=$at${if (over) "&over=1" else ""}") {
+            timeout { requestTimeoutMillis = 1500; socketTimeoutMillis = 1500; connectTimeoutMillis = 1500 }
+            header("X-Crumpet-Token", token)
+            contentType(ContentType.Application.OctetStream)
+            setBody(pcm)
+        }.also { check(it.status.value == 200) }.body()
 
     /** The screenshot a voice turn asked for ([VoiceResult.needScreen]); answers like [voice]. */
     suspend fun voiceScreen(base: String, token: String, id: String, jpeg: ByteArray): VoiceResult =
