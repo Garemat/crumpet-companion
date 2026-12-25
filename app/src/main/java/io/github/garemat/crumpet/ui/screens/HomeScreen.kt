@@ -22,12 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.data.HealthSnapshot
 import io.github.garemat.crumpet.ui.AppViewModel
+import io.github.garemat.crumpet.ui.inlineMarkdown
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
 import io.github.garemat.crumpet.ui.theme.Brass
 import io.github.garemat.crumpet.ui.theme.Coral
@@ -38,9 +38,10 @@ import io.github.garemat.crumpet.ui.theme.Lavender
 import io.github.garemat.crumpet.ui.theme.Muted
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 @Composable
-fun HomeScreen(vm: AppViewModel, onChat: () -> Unit) {
+fun HomeScreen(vm: AppViewModel, onChat: () -> Unit, onCalendar: () -> Unit) {
     val snapshot by vm.snapshot.collectAsStateWithLifecycle()
     val agenda by vm.agenda.collectAsStateWithLifecycle()
     val chat by vm.chat.collectAsStateWithLifecycle()
@@ -65,7 +66,7 @@ fun HomeScreen(vm: AppViewModel, onChat: () -> Unit) {
             Spacer(Modifier.width(13.dp))
             Column {
                 Text("$greeting.", style = MaterialTheme.typography.headlineMedium, color = Cream)
-                Text(LocalDate.now().toString(), color = Muted, fontSize = 12.sp)
+                Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM")), color = Muted, fontSize = 12.sp)
             }
         }
 
@@ -73,7 +74,7 @@ fun HomeScreen(vm: AppViewModel, onChat: () -> Unit) {
         // from another body (Discord/voice); tap through to chat to watch it land.
         activity?.let { act ->
             Spacer(Modifier.height(14.dp))
-            SoftCard {
+            SoftCard(onClick = onChat) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("⚙", color = Brass, fontSize = 16.sp)
                     Spacer(Modifier.width(10.dp))
@@ -121,9 +122,9 @@ fun HomeScreen(vm: AppViewModel, onChat: () -> Unit) {
         }
 
         Spacer(Modifier.height(16.dp))
-        SoftCard {
+        SoftCard(onClick = onChat) {
             Text(
-                brief,
+                inlineMarkdown(brief),
                 style = MaterialTheme.typography.titleLarge,
                 color = Cream,
                 fontWeight = FontWeight.Medium,
@@ -134,7 +135,7 @@ fun HomeScreen(vm: AppViewModel, onChat: () -> Unit) {
         Eyebrow("Up next")
         Spacer(Modifier.height(10.dp))
         val next = agenda.firstOrNull()
-        SoftCard {
+        SoftCard(onClick = onCalendar) {
             if (next == null) {
                 Text("Nothing on the calendar yet.", color = Muted)
             } else {
@@ -174,7 +175,7 @@ fun HomeScreen(vm: AppViewModel, onChat: () -> Unit) {
         StatTiles(snapshot)
 
         Spacer(Modifier.height(22.dp))
-        SoftCard {
+        SoftCard(onClick = onChat) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CrumpetAvatar(Modifier.size(26.dp))
                 Spacer(Modifier.width(10.dp))
@@ -187,12 +188,6 @@ fun HomeScreen(vm: AppViewModel, onChat: () -> Unit) {
                 ) { Text("→", color = Brass, fontSize = 20.sp) }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "tap to open chat",
-            color = Faint, fontSize = 11.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
-        )
         Spacer(Modifier.height(20.dp))
     }
 }

@@ -1,7 +1,9 @@
 package io.github.garemat.crumpet
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,7 +54,8 @@ import io.github.garemat.crumpet.ui.theme.Faint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The app is always dark, whatever the phone is set to: light icons, or they vanish into it.
+        SystemBarStyle.dark(Color.TRANSPARENT).let { enableEdgeToEdge(it, it) }
         SyncWorker.schedule(applicationContext)
         PresenceWorker.schedule(applicationContext)
         takeRoute(intent)
@@ -84,6 +87,8 @@ private enum class Dest(val route: String, val label: String, val icon: ImageVec
     Setup("setup", "Settings", Icons.Outlined.Settings),
 }
 
+private val SCREENS = Dest.entries.map { it.route } + "places"
+
 @Composable
 private fun CrumpetApp(vm: AppViewModel = viewModel()) {
     val nav = rememberNavController()
@@ -99,7 +104,8 @@ private fun CrumpetApp(vm: AppViewModel = viewModel()) {
 
     val route by MainActivity.pendingRoute.collectAsStateWithLifecycle()
     LaunchedEffect(route) {
-        route?.let { nav.navigate(it) { launchSingleTop = true }; MainActivity.pendingRoute.value = null }
+        // Any app can send this intent, and navigating to a screen that doesn't exist is a crash.
+        route?.let { if (it in SCREENS) nav.navigate(it) { launchSingleTop = true }; MainActivity.pendingRoute.value = null }
     }
 
     val healthLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -110,6 +116,12 @@ private fun CrumpetApp(vm: AppViewModel = viewModel()) {
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { vm.refresh() }
 
+    fun open(d: Dest) = nav.navigate(d.route) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = Bg2) {
@@ -119,13 +131,7 @@ private fun CrumpetApp(vm: AppViewModel = viewModel()) {
                     val selected = route?.hierarchy?.any { it.route == d.route } == true
                     NavigationBarItem(
                         selected = selected,
-                        onClick = {
-                            nav.navigate(d.route) {
-                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { open(d) },
                         icon = { Icon(d.icon, d.label) },
                         label = { Text(d.label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -141,7 +147,7 @@ private fun CrumpetApp(vm: AppViewModel = viewModel()) {
         },
     ) { pad ->
         NavHost(nav, startDestination = Dest.Home.route, modifier = Modifier.padding(pad)) {
-            composable(Dest.Home.route) { HomeScreen(vm, onChat = { nav.navigate(Dest.Chat.route) }) }
+            composable(Dest.Home.route) { HomeScreen(vm, onChat = { open(Dest.Chat) }, onCalendar = { open(Dest.Calendar) }) }
             composable(Dest.Health.route) { HealthScreen(vm) }
             composable(Dest.Calendar.route) { CalendarScreen(vm) }
             composable(Dest.Chat.route) { ChatScreen(vm) }

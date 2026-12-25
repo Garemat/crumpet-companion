@@ -39,9 +39,8 @@ android {
         targetSdk = 36
         versionCode = gitVersionCode()
         versionName = gitVersionName()
-        // Single sideloaded target (Pixel/GrapheneOS = arm64). Keeps the tflite native
-        // lib to one ABI instead of shipping ~12MB of unused x86/armeabi variants.
-        ndk { abiFilters += "arm64-v8a" }
+        // The phone is arm64. x86_64 is for the virtual phone, so the release check runs the very file that ships.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
     signingConfigs {
@@ -57,10 +56,9 @@ android {
     }
 
     buildTypes {
-        // Test builds install alongside the released app, and also run on the PC's emulator.
+        // Test builds install alongside the released app.
         debug {
             applicationIdSuffix = ".test"
-            ndk { abiFilters += "x86_64" }
         }
         release {
             isMinifyEnabled = false

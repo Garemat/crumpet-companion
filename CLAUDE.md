@@ -31,6 +31,9 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
 - All brain I/O goes through `net/Net.kt` (one Ktor client; ingest POST + the reconnecting chat WS).
 - Auth = a per-device token in the brain's `CHAT_WS_TOKENS` (same model as the web face). The phone holds
   only that token + the URL — no brain secrets.
+- **Releases:** merge to main → signed build → `smoke/check.py` uses that APK on a virtual phone, updating from the current version →
+  a PRE-release, which only the test app picks up. The phone gets it when promoted (`gh release edit vX.Y.Z --prerelease=false
+  --latest`), which needs the user's go-ahead. Changing a screen? Change what `smoke/check.py` looks for in the same PR, and run it on the emulator.
 - Build with a JDK 17–21 (`JAVA_HOME=<android-studio>/jbr`); AGP dislikes JDK 26. minSdk 26 (Health
   Connect + variable fonts). Version catalog in `gradle/libs.versions.toml`; reuses moonstone's wrapper.
 - Theme: warm espresso + brass (dapper) + jade (turtle), Fraunces × Hanken (bundled variable fonts in
