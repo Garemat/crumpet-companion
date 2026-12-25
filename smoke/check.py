@@ -114,7 +114,11 @@ def settings():
     """Behind his picture on Today; versions up to 0.26 had a tab for it."""
     if box := see("Today", 1) or see("Home", 1):
         tap(box)
-    box = see("Settings")
+    box = see("Settings", 3)
+    if not box:  # Today was left scrolled down, and his picture is at the top
+        sh("input", "swipe", "500", "600", "500", "1500", "200")
+        sh("input", "swipe", "500", "600", "500", "1500", "200")
+        box = see("Settings")
     if check(box, "there is a way to Settings"):
         tap(box)
 
