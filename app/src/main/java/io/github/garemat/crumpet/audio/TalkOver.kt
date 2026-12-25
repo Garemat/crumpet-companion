@@ -12,13 +12,21 @@ class TalkOver {
     private var suspects = mutableListOf<Float>()
     var starts = 0; private set
     private var loudestEcho = 0f
+    private var settling = SETTLE
+    private var floor = FLOOR
+    private var loudOnes = mutableListOf<Float>()
 
     /** [playing] = the loudest he has been over the last half second, as sound takes a moment to get round. */
     fun hears(mic: Float, playing: Float): Boolean {
+        if (settling > 0) {
+            if (playing > QUIET) settling--
+            return false
+        }
         val gain = gain()
-        val bar = if (gain == null) Float.MAX_VALUE else maxOf(FLOOR, gain * playing * CLEARLY)
+        val bar = if (gain == null) Float.MAX_VALUE else maxOf(floor, gain * playing * CLEARLY)
         val loud = mic > bar
         if (playing > QUIET) (mic / playing).let { if (loud) suspects.add(it) else learn(it) }
+        if (loud) loudOnes.add(mic)
         if (!loud) loudestEcho = maxOf(loudestEcho, mic)
         recent.addLast(if (mic > bar * VERY) 2 else if (loud) 1 else 0)  // "stop" is over in two or three chunks
         if (recent.size > OF) recent.removeFirst()
@@ -35,11 +43,21 @@ class TalkOver {
         begin()
     }
 
-    /** A new reply. What was learnt about the room still holds. */
+    /** A new reply, or carrying on with one. What was learnt about the room still holds. */
     fun begin() {
         recent.clear()
         suspects = mutableListOf()
+        loudOnes = mutableListOf()
+        settling = SETTLE
     }
+
+    /** It was a show, or someone else: from now on in this conversation, only somebody louder than that will do. */
+    fun background() {
+        floor = maxOf(floor, (loudOnes.maxOrNull() ?: 0f) * CLEARLY).coerceAtMost(LOUD_ROOM)
+        begin()
+    }
+
+    fun newRoom() { floor = FLOOR }
 
     fun summary() = "gain=%.3f echo=%.3f starts=%d".format(java.util.Locale.ROOT, gain() ?: -1f, loudestEcho, starts)
 
@@ -51,7 +69,10 @@ class TalkOver {
     }
 
     private companion object {
+        const val SETTLE = 19      // 1.5 s: the phone's echo cancelling starts afresh each time, so his first words come back
+                                   // loud and he used to pause himself (2026-12-25). A tap or his name still works.
         const val FLOOR = 0.012f
+        const val LOUD_ROOM = 0.06f   // the user, close by, is louder than this
         const val QUIET = 0.004f
         const val CLEARLY = 1.6f
         const val VERY = 1.8f

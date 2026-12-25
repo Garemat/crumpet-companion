@@ -436,15 +436,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             "state" -> _thinking.value = f.value == "thinking"
             "activity" -> _activity.value = f.text?.takeIf { it.isNotBlank() }  // null/blank clears
+            "live" -> f.liveId?.let { id -> updateChat { lines -> LiveChat.add(lines, id, f.user, f.reply, f.source) } }
             // A turn finished on ANOTHER channel (Discord/voice/another device) — append it live
             // so the one thread stays current without waiting for a reconnect's history sync.
             // (The brain never sends us our own turns: the asker only gets `reply`.)
-            "exchange" -> updateChat { lines ->
-                var out = lines
-                f.user?.takeIf { it.isNotBlank() }?.let { out = out + ChatLine(false, it, f.source) }
-                f.reply?.takeIf { it.isNotBlank() }?.let { out = out + ChatLine(true, it, f.source) }
-                out
-            }
+            "exchange" -> updateChat { lines -> LiveChat.finish(lines, f.liveId, f.user, f.reply, f.source) }
             "history" -> f.messages?.let { hs ->
                 // Re-attach locally-stored image thumbnails to the user's image-send lines (the
                 // brain echoes them as "<caption> [+N image(s)]"). Match each stored image once,

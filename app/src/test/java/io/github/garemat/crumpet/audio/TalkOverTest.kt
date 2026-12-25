@@ -16,34 +16,53 @@ class TalkOverTest {
         for (echo in listOf(.02f, .2f, .8f)) assertEquals(0, TalkOver().play(200, echo))
     }
 
+    @Test fun `loud first words are the echo cancelling waking up`() {
+        val t = TalkOver()
+        t.play(60, .1f)
+        repeat(3) {
+            t.begin()
+            assertEquals(0, t.play(15, .9f) + t.play(60, .1f))
+        }
+        assertEquals(1, t.play(3, .1f, user = .06f))
+    }
+
     @Test fun `the user is heard, soon`() {
         val t = TalkOver()
-        t.play(20, .1f)
+        t.play(40, .1f)
         assertEquals(0, t.play(2, .1f, user = .03f))
         assertEquals(1, t.play(1, .1f, user = .03f))
     }
 
     @Test fun `a click is not the user`() {
         val t = TalkOver()
-        t.play(20, .1f)
+        t.play(40, .1f)
         assertEquals(0, t.play(1, .1f, user = .3f) + t.play(20, .1f))
     }
 
     @Test fun `stop is short`() {
         val t = TalkOver()
-        t.play(20, .1f)
+        t.play(40, .1f)
         assertEquals(1, t.play(2, .1f, user = .08f))
     }
 
     @Test fun `a yeah doesn't make him deaf`() {
         val t = TalkOver()
-        t.play(20, .1f)
-        repeat(3) { assertEquals(1, t.play(2, .1f, user = .08f)); t.begin() }
+        t.play(40, .1f)
+        repeat(3) { assertEquals(1, t.play(2, .1f, user = .08f)); t.begin(); assertEquals(0, t.play(20, .1f)) }
+    }
+
+    @Test fun `a show in the background triggers it once, and the user still can`() {
+        val t = TalkOver()
+        t.play(40, .1f)
+        assertEquals(1, t.play(4, .1f, user = .03f))
+        t.background()
+        assertEquals(0, t.play(200, .1f, user = .035f))
+        assertEquals(1, t.play(3, .1f, user = .1f))
     }
 
     @Test fun `in headphones there is no echo to learn from but it still works`() {
         val t = TalkOver()
-        assertEquals(0, t.play(20, 0f))
+        assertEquals(0, t.play(40, 0f))
         assertEquals(1, t.play(3, 0f, user = .03f))
     }
 

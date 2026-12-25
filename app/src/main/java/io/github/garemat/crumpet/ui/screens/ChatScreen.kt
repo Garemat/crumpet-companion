@@ -91,6 +91,12 @@ fun ChatScreen(vm: AppViewModel) {
         }
     }
 
+    // His answer grows as he says it: keep the end of it in view.
+    val growing = chat.lastOrNull()?.takeIf { it.live != null && it.fromCrumpet }?.text?.length
+    LaunchedEffect(growing) {
+        if (growing != null && didInitialScroll) listState.scrollToItem(chat.size - 1, 100_000)
+    }
+
     val headerCtx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(
