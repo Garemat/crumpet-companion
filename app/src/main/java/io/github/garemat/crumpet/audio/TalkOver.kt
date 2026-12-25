@@ -3,7 +3,7 @@ package io.github.garemat.crumpet.audio
 /** Is that the user talking over Crumpet, or only his own voice coming back from the speaker?
  *
  *  The app knows what it's playing, so it learns how loud his voice comes back and reacts to anything clearly louder.
- *  Being wrong is cheap: playback only pauses while the brain listens to what was said (crumpet: core/hearing.py).
+ *  Being wrong is free: he talks on while the brain works out who it was (crumpet: core/endpoint.py).
  *  Tuned on the user's own recordings mixed over his voice (2026-12-25): no false starts, and it hears them within
  *  about 0.3 s, unless his echo is as loud as they are. Levels are mean absolute, 0 to 1, one per 80 ms chunk. */
 class TalkOver {
@@ -41,6 +41,13 @@ class TalkOver {
         ratios.clear()
         while (suspects.isNotEmpty() && ratios.size < LEARN) suspects.forEach(::learn)
         begin()
+    }
+
+    /** That was nothing, and he never paused for it: go on listening just as before. */
+    fun again() {
+        recent.clear()
+        suspects = mutableListOf()
+        loudOnes = mutableListOf()
     }
 
     /** A new reply, or carrying on with one. What was learnt about the room still holds. */

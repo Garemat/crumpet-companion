@@ -31,6 +31,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
         private const val UTTERANCE_CAP_MS = 30000L  // people do go on; the brain spots a podcast (core/hearing.py)
         private const val ECHO_TAIL_MS = 1000L       // deaf period after Crumpet's own voice
         private const val INTERJECT_STOP_MS = 900L   // he's been cut off and is waiting, so answer sooner
+        private const val ASK_CHUNKS = 70            // 5.6 s: the brain gives up before this, if there is one
         private const val SPEECH_CHUNKS = 2          // one loud chunk is the click of the mic opening
         private const val WORD_CHUNKS = 4            // 320 ms: shorter than this isn't a word
         private const val NAME_BYTES = SAMPLE_RATE * 2 * 55 / 100
@@ -218,6 +219,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
     /** Listen while he speaks. True once the user has cut him off (his next answer may already be on its way), false
      *  when he finishes, or the mic won't be read: he's simply not interruptible then. */
     private fun listenOver(record: AudioRecord, chunk: ShortArray, detector: WakeWordDetector): Boolean {
+        var asked: EndCheck? = null  // something was heard; he talks on until the brain says it's the user
         try {
             reopen(record)
             detector.reset()
@@ -234,11 +236,32 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                     return true
                 }
                 before.addLast(chunk.copyOf())
-                if (before.size > 6) before.removeFirst()
-                if (!talkOver.hears(level(chunk, n), PcmStreamPlayer.level())) continue
+                val asking = asked
+                if (asking == null) {
+                    if (before.size > 6) before.removeFirst()
+                    if (!talkOver.hears(level(chunk, n), PcmStreamPlayer.level())) continue
+                    Log.d("VoiceTiming", "heard something: asking")
+                    asked = EndCheck(context, "&live=1&over=" + VoiceSession.replyId).apply { before.forEach { add(bytes(it)) } }
+                    continue
+                }
+                asking.add(bytes(chunk))
+                if (asking.verdict == "stop") {
+                    Log.d("VoiceTiming", "told to stop")
+                    VoiceSession.interrupt()  // and he's listening
+                    return true
+                }
+                if (!asking.isThem) {
+                    if (asking.verdict.isEmpty() && before.size < ASK_CHUNKS) continue
+                    asking.close()  // not them, or nobody to ask
+                    asked = null
+                    while (before.size > 6) before.removeFirst()
+                    talkOver.again()
+                    continue
+                }
                 PcmStreamPlayer.pause()
                 Log.d("VoiceTiming", "talked over: paused")
-                val wav = capture(record, chunk, 0L, before)
+                asked = null
+                val wav = capture(record, chunk, 0L, before, checking = asking)
                 before.clear()
                 when (if (wav == null) VoiceSession.Interjection.Nothing else takenIn(wav)) {
                     VoiceSession.Interjection.Cut -> return true
@@ -250,10 +273,13 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
             }
             return false
         } finally {
+            asked?.close()
             VoiceSession.ears = talkOver.summary()
             detector.reset()
         }
     }
+
+    private fun bytes(chunk: ShortArray) = ByteArray(chunk.size * 2) { (chunk[it / 2].toInt() shr (8 * (it % 2))).toByte() }
 
     private fun waitForSilence(): Boolean {
         Log.w("HandsFree", "can't listen while speaking")
@@ -281,10 +307,10 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
      *  [speechWaitMs] (or give up — a false wake / an ended conversation), then stop after a
      *  silence gap, hard-capped. The brain usually says when
      *  they've finished before that ([EndCheck]). Returns WAV, or null when no speech came. With [before], they're
-     *  already talking (over him), and this is how it began. */
+     *  already talking (over him), and this is how it began; [checking] has heard it already. */
     private fun capture(
         record: AudioRecord, chunk: ShortArray, speechWaitMs: Long, before: Collection<ShortArray>? = null,
-        called: Boolean = false,
+        called: Boolean = false, checking: EndCheck? = null,
     ): ByteArray? {
         _listening.value = true
         val pcm = ByteArrayOutputStream()
@@ -296,9 +322,8 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
         var name = called      // the end of "hey Crumpet" is still in the air
         before?.forEach { c -> c.forEach { pcm.write(it.toInt() and 0xFF); pcm.write((it.toInt() shr 8) and 0xFF) } }
         var silentSince = 0L
-        val check = EndCheck(context, if (before != null) "&over=1" else if (called) "&called=1" else "")
+        val check = checking ?: EndCheck(context, if (called) "&called=1" else "")
         notThem = false
-        check.add(pcm.toByteArray())
         try {
             while (running) {
                 if (dismissed) return null

@@ -21,8 +21,11 @@ class EndCheck(context: Context, how: String) {
     private val id = UUID.randomUUID().toString()
     @Volatile private var lastAnswer = 0L
 
-    /** "" while it's undecided, else "done", or "nobody": there's talk, but none of it the user's. */
+    /** "" while it's undecided, else "done", or "nobody": there's talk, but none of it the user's, or "stop": he's been told to. */
     @Volatile var verdict = ""; private set
+
+    /** He was talked over and it's the user ("&live=1"): he should hush, and this carries on until they've finished. */
+    @Volatile var isThem = false; private set
 
     val working get() = android.os.SystemClock.elapsedRealtime() - lastAnswer < 1000
 
@@ -38,7 +41,8 @@ class EndCheck(context: Context, how: String) {
                 sent += piece.size()
                 if (said.isEmpty()) break  // not a brain that knows about this
                 lastAnswer = android.os.SystemClock.elapsedRealtime()
-                if (said != "more") { verdict = said; break }
+                if (said == "them") isThem = true
+                else if (said != "more") { verdict = said; break }
             }
         } catch (e: CancellationException) {
             throw e
