@@ -130,3 +130,7 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
 v1 builds (debug APK). Not yet device-tested — needs a real phone for the Health Connect grant flow,
 push, and the pairing round-trip. Calendar (2026-07-13) = full view + quick-add via the brain API;
 per-event reminder notifications are deliberately deferred (the user parked "alarm-based" features).
+
+- **Inbox** (`ui/InboxViewModel.kt`, `InboxScreen.kt`): the brain words the cards and picks the buttons (`core/inbox.py` there), the app only draws
+  them, so new kinds need no release. A press sends the card's `stamp` back; a changed card does nothing. Never stored on the phone.
+- **Permissions** live in one place, `ui/components/SetupCard.kt`: add a new one to `Need` and it joins the run-through. It only shows what's missing.

@@ -13,3 +13,4 @@ build/
 *.jks
 app/release
 smoke/shots/
+__pycache__/

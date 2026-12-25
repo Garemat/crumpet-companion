@@ -2,4 +2,5 @@
 <resources>
     <color name="ground">#0D1512</color>
     <color name="green">#5FBF8F</color>
+    <color name="icon_ground">#CFE8D6</color>
 </resources>

@@ -1,19 +1,10 @@
 package io.github.garemat.crumpet.ui.components
 
-import android.Manifest
-import android.content.Intent
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,81 +18,44 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.garemat.crumpet.assist.AssistantLostReceiver
 import io.github.garemat.crumpet.assist.CrumpetInteractionService
 import io.github.garemat.crumpet.assist.Ear
 import io.github.garemat.crumpet.assist.ListenService
 import io.github.garemat.crumpet.data.Prefs
-import io.github.garemat.crumpet.ui.theme.Green
+import io.github.garemat.crumpet.ui.screens.switchColors
 import io.github.garemat.crumpet.ui.theme.Ink
 import io.github.garemat.crumpet.ui.theme.Muted
 
-/** Settings for Crumpet as the phone's assistant. Order matters: Android only allows background
- *  listening for the chosen assistant, so the switch waits for that. */
+/** The always-listening switch. Android only allows it for the chosen assistant (SetupCard sees to that). */
 @Composable
 fun AssistantCard() {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val always by prefs.alwaysListen.collectAsStateWithLifecycle(false)
     val problem by Ear.problem.collectAsStateWithLifecycle()
-    var chosen by remember { mutableStateOf(CrumpetInteractionService.isAssistant(context)) }
-    LifecycleResumeEffect(Unit) {  // coming back from Android's settings
-        chosen = CrumpetInteractionService.isAssistant(context)
+    var ready by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        ready = CrumpetInteractionService.isAssistant(context) && CrumpetInteractionService.hasMic(context)
         onPauseOrDispose { }
     }
-    val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) ListenService.setEnabled(context, true)
-    }
-    val micOnly = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
-    }
 
-    Column {
-        Text("Phone assistant", color = Ink, style = MaterialTheme.typography.titleMedium)
-        Text(
-            if (chosen) "Hold the power button, or swipe up from a corner, to talk to Crumpet over any app."
-            else if (AssistantLostReceiver.isLost(context)) AssistantLostReceiver.HOW
-            else "Make Crumpet the phone's assistant, so he opens over any app and can see it when you ask.",
-            color = if (chosen) Green else Muted, fontSize = 13.sp,
-        )
-        if (!chosen) {
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = {
-                    if (CrumpetInteractionService.hasMic(context)) {
-                        context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
-                    } else micOnly.launch(Manifest.permission.RECORD_AUDIO)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text("Always listen for \"hey crumpet\"", color = Ink, style = MaterialTheme.typography.titleMedium)
+            Text(
+                when {
+                    !ready && !always -> "Needs the microphone and phone assistant steps above first."
+                    problem != null -> "Can't hear at the moment: $problem"
+                    else -> "Works with the app closed and the screen off. Uses battery all day."
                 },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Choose Crumpet as assistant", color = Green) }
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Always listen for \"hey crumpet\"", color = Ink, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Works with the app closed and the screen off. Uses battery all day.",
-                    color = Muted, fontSize = 13.sp,
-                )
-            }
-            Switch(
-                checked = always,
-                enabled = chosen || always,
-                onCheckedChange = { on ->
-                    if (on && !CrumpetInteractionService.hasMic(context)) mic.launch(Manifest.permission.RECORD_AUDIO)
-                    else ListenService.setEnabled(context, on)
-                },
-                colors = SwitchDefaults.colors(checkedTrackColor = Green),
+                color = Muted, fontSize = 14.sp,
             )
         }
-        problem?.let {
-            Spacer(Modifier.height(8.dp))
-            Text("Can't hear at the moment: $it", color = Muted, fontSize = 13.sp)
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Your screen is only sent when you ask about it. Banking and password apps never are.",
-            color = Muted, fontSize = 13.sp,
+        Switch(
+            checked = always,
+            enabled = ready || always,
+            onCheckedChange = { ListenService.setEnabled(context, it) },
+            colors = switchColors(),
         )
     }
 }

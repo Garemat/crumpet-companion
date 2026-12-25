@@ -36,6 +36,7 @@ class Prefs(private val context: Context) {
     private val ALWAYS_LISTEN = booleanPreferencesKey("always_listen")
     private val NOTIF_APPS = stringSetPreferencesKey("notification_apps")
     private val NOTIF_LOCKED = booleanPreferencesKey("notifications_while_locked")
+    private val SPOTIFY = booleanPreferencesKey("spotify_connected")
     private val json = Json { ignoreUnknownKeys = true }
 
     val serverUrl: Flow<String> = context.dataStore.data.map { it[URL] ?: "" }
@@ -49,6 +50,12 @@ class Prefs(private val context: Context) {
 
     suspend fun setPairing(url: String, token: String) {
         context.dataStore.edit { it[URL] = url.trim().trimEnd('/'); it[TOKEN] = token.trim() }
+    }
+
+    suspend fun spotifyConnected(): Boolean = context.dataStore.data.first()[SPOTIFY] ?: false
+
+    suspend fun setSpotifyConnected() {
+        context.dataStore.edit { it[SPOTIFY] = true }
     }
 
     suspend fun setAlwaysListen(on: Boolean) {

@@ -3,20 +3,19 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- a dapper little turtle, near-black on green -->
-    <!-- feet -->
-    <path android:fillColor="#0D1512" android:pathData="M36,72 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
-    <path android:fillColor="#0D1512" android:pathData="M72,72 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
-    <path android:fillColor="#0D1512" android:pathData="M34,46 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
-    <path android:fillColor="#0D1512" android:pathData="M74,46 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
-    <!-- head -->
-    <path android:fillColor="#0D1512" android:pathData="M54,34 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
-    <!-- top hat -->
-    <path android:fillColor="#0D1512" android:pathData="M45,28 h18 v2 h-18 z" />
-    <path android:fillColor="#0D1512" android:pathData="M48,18 h12 v11 h-12 z" />
-    <path android:fillColor="#5FBF8F" android:pathData="M48,24 h12 v2.5 h-12 z" />
-    <!-- shell -->
-    <path android:fillColor="#0D1512" android:pathData="M54,58 m-26,0 a26,20 0 1,0 52,0 a26,20 0 1,0 -52,0" />
-    <!-- scute lines on the shell -->
-    <path android:strokeColor="#5FBF8F" android:strokeWidth="2" android:pathData="M54,40 L54,76 M34,50 L40,66 M74,50 L68,66 M30,58 L78,58" />
+    <!-- the turtle from ui/components/CrumpetAvatar.kt; the middle 72 of 108 always shows -->
+    <group android:scaleX="0.36" android:scaleY="0.36" android:translateX="10.8" android:translateY="20">
+        <path android:fillColor="#2B7A55" android:pathData="M22 270V200C22 128 62 92 120 92s98 36 98 108V270z" />
+        <path android:fillColor="#8FCF6A" android:pathData="M68 128c0-34 22-56 52-56s52 22 52 56-20 56-52 56-52-22-52-56z" />
+        <path android:fillColor="#6DB255" android:pathData="M120 184c32 0 52-22 52-56 0-20-8-36-20-46 4 50-12 86-54 98 7 3 14 4 22 4z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M86,120 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0" />
+        <path android:fillColor="#050807" android:pathData="M95.5,122 a6.5,6.5 0 1,0 13.0,0 a6.5,6.5 0 1,0 -13.0,0" />
+        <path android:fillColor="#FFFFFF" android:pathData="M128,120 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0" />
+        <path android:fillColor="#050807" android:pathData="M137.5,122 a6.5,6.5 0 1,0 13.0,0 a6.5,6.5 0 1,0 -13.0,0" />
+        <path android:strokeColor="#1C5E41" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M86 104h26M128 102l26-4" />
+        <path android:strokeColor="#1C5E41" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M106 152c10 7 22 7 34-2" />
+        <path android:fillColor="#050807" android:pathData="M84 76l-4-58c24-8 56-8 80 0l-4 58z" />
+        <path android:fillColor="#FF7355" android:pathData="M83 56h74l-1.5 18h-71z" />
+        <path android:fillColor="#050807" android:pathData="M54,78 a66,11 0 1,0 132,0 a66,11 0 1,0 -132,0" />
+    </group>
 </vector>

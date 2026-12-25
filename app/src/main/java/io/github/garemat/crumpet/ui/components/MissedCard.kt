@@ -1,9 +1,5 @@
 package io.github.garemat.crumpet.ui.components
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +11,6 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +28,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.notify.NotificationReader
+import io.github.garemat.crumpet.ui.screens.switchColors
 import io.github.garemat.crumpet.ui.theme.Green
 import io.github.garemat.crumpet.ui.theme.Ink
 import io.github.garemat.crumpet.ui.theme.Muted
@@ -40,7 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Settings for "what have I missed?": Android's access switch, then which apps he may read. */
+/** Settings for "what have I missed?": which apps he may read. */
 @Composable
 fun MissedCard() {
     val context = LocalContext.current
@@ -59,41 +55,14 @@ fun MissedCard() {
         Text("What have I missed?", color = Ink, style = MaterialTheme.typography.titleMedium)
         Text(
             when {
-                !access -> "Ask Crumpet what you've missed and he reads your waiting notifications, from the apps you pick."
+                !access -> "Needs the notification access step above first."
                 chosen.isEmpty() -> "Now pick the apps he can read."
                 else -> "He can read ${chosen.size} app${if (chosen.size == 1) "" else "s"}, only when you ask."
             },
-            color = if (access && chosen.isNotEmpty()) Green else Muted, fontSize = 13.sp,
+            color = if (access && chosen.isNotEmpty()) Green else Muted, fontSize = 14.sp,
         )
         Spacer(Modifier.height(10.dp))
-        if (!access) {
-            OutlinedButton(
-                onClick = {
-                    val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
-                        Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
-                        NotificationReader.component(context).flattenToString(),
-                    )
-                    try {
-                        context.startActivity(detail)
-                    } catch (_: ActivityNotFoundException) {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Allow notification access", color = Green) }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Greyed out? Open App info below, tap ⋮ at the top, then \"Allow restricted settings\".",
-                color = Muted, fontSize = 13.sp,
-            )
-            OutlinedButton(
-                onClick = {
-                    context.startActivity(Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("App info", color = Green) }
-        } else {
+        if (access) {
             OutlinedButton(onClick = { picking = !picking }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (picking) "Done" else "Choose apps", color = Green)
             }
@@ -117,19 +86,19 @@ fun MissedCard() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Even when the phone is locked", color = Ink, fontSize = 14.sp)
-                    Text("Anyone in earshot could ask.", color = Muted, fontSize = 13.sp)
+                    Text("Anyone in earshot could ask.", color = Muted, fontSize = 14.sp)
                 }
                 Switch(
                     checked = whileLocked,
                     onCheckedChange = { on -> scope.launch { prefs.setNotificationsWhileLocked(on) } },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Green),
+                    colors = switchColors(),
                 )
             }
         }
         Spacer(Modifier.height(10.dp))
         Text(
             "Read on your own PC, never by Claude. Banking and password apps can't be picked, and login codes are left out.",
-            color = Muted, fontSize = 13.sp,
+            color = Muted, fontSize = 14.sp,
         )
     }
 }

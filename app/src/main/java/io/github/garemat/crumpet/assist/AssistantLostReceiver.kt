@@ -22,7 +22,7 @@ class AssistantLostReceiver : BroadcastReceiver() {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Assistant problems", NotificationManager.IMPORTANCE_DEFAULT))
         nm.notify(ID, Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Crumpet isn't listening")
             .setContentText(HOW)
             .setStyle(Notification.BigTextStyle().bigText(HOW))

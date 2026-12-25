@@ -44,17 +44,17 @@ object Updater {
         header("X-GitHub-Api-Version", "2022-11-28")
     }
 
-    /** The latest release if it's newer than [current] (the installed versionName), else null. */
-    suspend fun check(current: String): Available? = runCatching {
+    /** The latest release if it's newer than [current] (the installed versionName), else null. Throws if GitHub can't be reached. */
+    suspend fun check(current: String): Available? {
         val api = "https://api.github.com/repos/$REPO/releases"
         val rel: Rel = if (TEST_APP) {
-            Net.client.get("$api?per_page=10") { gh() }.body<List<Rel>>().first { r -> r.assets.any { it.name == ASSET } }
+            Net.client.get("$api?per_page=10") { gh() }.body<List<Rel>>().firstOrNull { r -> r.assets.any { it.name == ASSET } } ?: return null
         } else {
             Net.client.get("$api/latest") { gh() }.body()
         }
         val latest = rel.tagName.removePrefix("v")
-        if (isNewer(latest, current.removePrefix("v"))) Available(rel.tagName, latest) else null
-    }.getOrNull()
+        return if (isNewer(latest, current.removePrefix("v"))) Available(rel.tagName, latest) else null
+    }
 
     /** Download the release APK to the cache dir, reporting [0,1] progress. Uses HttpURLConnection
      *  for the binary (deterministic redirect handling for private-repo assets), and validates the
