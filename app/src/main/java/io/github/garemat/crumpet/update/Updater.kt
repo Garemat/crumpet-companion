@@ -3,6 +3,7 @@ package io.github.garemat.crumpet.update
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import io.github.garemat.crumpet.BuildConfig
 import io.github.garemat.crumpet.net.Net
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -16,11 +17,12 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** GitHub-Releases self-update. Works against a public repo with no auth, or a private repo
- *  with a read-only token (Settings → GitHub token). Mirrors the lunachron updater. */
+/** Self-update from the repo's public GitHub releases. A new version is a pre-release first: the test app takes
+ *  those, and the real one only what has been promoted ("latest"). */
 object Updater {
     private const val REPO = "Garemat/crumpet-companion"
-    private const val ASSET = "app-release.apk"
+    private val TEST_APP = BuildConfig.APPLICATION_ID.endsWith(".test")
+    private val ASSET = if (TEST_APP) "app-test.apk" else "app-release.apk"
 
     data class Available(val tag: String, val version: String)
 
@@ -37,17 +39,19 @@ object Updater {
         @SerialName("browser_download_url") val browserDownloadUrl: String = "",
     )
 
-    private fun io.ktor.client.request.HttpRequestBuilder.gh(token: String, accept: String) {
-        if (token.isNotBlank()) header(HttpHeaders.Authorization, "Bearer $token")
-        header(HttpHeaders.Accept, accept)
+    private fun io.ktor.client.request.HttpRequestBuilder.gh() {
+        header(HttpHeaders.Accept, "application/vnd.github+json")
         header("X-GitHub-Api-Version", "2022-11-28")
     }
 
     /** The latest release if it's newer than [current] (the installed versionName), else null. */
-    suspend fun check(current: String, token: String): Available? = runCatching {
-        val rel: Rel = Net.client.get("https://api.github.com/repos/$REPO/releases/latest") {
-            gh(token, "application/vnd.github+json")
-        }.body()
+    suspend fun check(current: String): Available? = runCatching {
+        val api = "https://api.github.com/repos/$REPO/releases"
+        val rel: Rel = if (TEST_APP) {
+            Net.client.get("$api?per_page=10") { gh() }.body<List<Rel>>().first { r -> r.assets.any { it.name == ASSET } }
+        } else {
+            Net.client.get("$api/latest") { gh() }.body()
+        }
         val latest = rel.tagName.removePrefix("v")
         if (isNewer(latest, current.removePrefix("v"))) Available(rel.tagName, latest) else null
     }.getOrNull()
@@ -55,16 +59,13 @@ object Updater {
     /** Download the release APK to the cache dir, reporting [0,1] progress. Uses HttpURLConnection
      *  for the binary (deterministic redirect handling for private-repo assets), and validates the
      *  result is really an APK so a bad download fails loudly instead of "problem with the app file". */
-    suspend fun download(context: Context, tag: String, token: String, onProgress: (Float) -> Unit): File =
+    suspend fun download(context: Context, tag: String, onProgress: (Float) -> Unit): File =
         withContext(Dispatchers.IO) {
-            val rel: Rel = Net.client.get("https://api.github.com/repos/$REPO/releases/tags/$tag") {
-                gh(token, "application/vnd.github+json")
-            }.body()
+            val rel: Rel = Net.client.get("https://api.github.com/repos/$REPO/releases/tags/$tag") { gh() }.body()
             val asset = rel.assets.firstOrNull { it.name == ASSET }
                 ?: error("No $ASSET in release $tag")
 
             val conn = (URL(asset.url).openConnection() as HttpURLConnection).apply {
-                if (token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
                 setRequestProperty("Accept", "application/octet-stream")
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                 instanceFollowRedirects = true   // follow to the signed asset URL (needs no auth)

@@ -104,7 +104,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var chatActive = false
 
     // self-update
-    val ghToken: StateFlow<String> = prefs.ghToken.stateIn(viewModelScope, SharingStarted.Eagerly, "")
     private val _update = MutableStateFlow<Updater.Available?>(null)
     val update = _update.asStateFlow()
     private val _downloadProgress = MutableStateFlow<Float?>(null)
@@ -164,20 +163,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun checkForUpdate() = viewModelScope.launch {
-        val tok = prefs.ghToken.first()
-        _update.value = withContext(Dispatchers.IO) { Updater.check(currentVersion, tok) }
+        _update.value = withContext(Dispatchers.IO) { Updater.check(currentVersion) }
     }
-
-    fun setGhToken(value: String) = viewModelScope.launch { prefs.setGhToken(value) }
 
     fun downloadAndInstall(context: android.content.Context) = viewModelScope.launch {
         val avail = _update.value ?: return@launch
-        val tok = prefs.ghToken.first()
         _updateError.value = null
         _downloadProgress.value = 0f
         runCatching {
             val apk = withContext(Dispatchers.IO) {
-                Updater.download(context, avail.tag, tok) { _downloadProgress.value = it }
+                Updater.download(context, avail.tag) { _downloadProgress.value = it }
             }
             Updater.install(context, apk)
         }.onFailure { e -> _updateError.value = "Update failed: ${e.message?.take(100) ?: "unknown error"}" }

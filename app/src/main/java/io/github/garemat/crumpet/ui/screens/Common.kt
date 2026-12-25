@@ -2,6 +2,7 @@ package io.github.garemat.crumpet.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,6 +40,7 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier) {
 fun SoftCard(
     modifier: Modifier = Modifier,
     fill: Color = Bg2,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -47,6 +49,7 @@ fun SoftCard(
             .clip(RoundedCornerShape(22.dp))
             .background(fill)
             .border(1.dp, Line, RoundedCornerShape(22.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(18.dp),
         content = content,
     )

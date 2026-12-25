@@ -1,14 +1,19 @@
 name: Release
 
-# Cuts a versioned GitHub Release with a signed APK whenever a real change lands on main
-# (skips docs/chore/ci/etc. commits). Manual runs allowed via the Actions tab.
+# When a real change lands on main (docs/chore/ci/etc. are skipped): build the signed APK, use that exact file on a
+# virtual phone as an update to the version people have, and only then release it. It comes out as a PRE-RELEASE, which
+# the phone app ignores. To send it to the phone:  gh release edit vX.Y.Z --prerelease=false --latest
 on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  release:
+  build:
     if: |
       github.event_name == 'workflow_dispatch' || (
         !contains(github.event.head_commit.message, '[skip ci]') &&
@@ -20,11 +25,10 @@ jobs:
         !startsWith(github.event.head_commit.message, 'test:')
       )
     runs-on: ubuntu-latest
-    concurrency:
-      group: release
-      cancel-in-progress: false
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.new_tag }}
 
     steps:
       - uses: actions/checkout@v4
@@ -54,17 +58,10 @@ jobs:
           echo "new_tag=$BUMPED" >> $GITHUB_OUTPUT
 
       - name: Extract release notes
-        id: notes
-        run: |
-          NOTES=$(git cliff --tag ${{ steps.version.outputs.new_tag }} --unreleased --strip header)
-          echo "notes<<EOF" >> $GITHUB_OUTPUT
-          echo "$NOTES" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+        run: git cliff --tag ${{ steps.version.outputs.new_tag }} --unreleased --strip header > notes.md
 
-      - name: Tag release
-        run: |
-          git tag ${{ steps.version.outputs.new_tag }}
-          git push origin ${{ steps.version.outputs.new_tag }}
+      - name: Tag it here only (the build reads its version from the tag)
+        run: git tag ${{ steps.version.outputs.new_tag }}
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -85,14 +82,79 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.version.outputs.new_tag }}
-          name: Crumpet Companion ${{ steps.version.outputs.new_tag }}
-          body: ${{ steps.notes.outputs.notes }}
-          files: app/build/outputs/apk/release/app-release.apk
+      # The test app is the same code under another name. It keeps its own key, so builds made on the PC install over it.
+      - name: Build the test app
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEST_KEYSTORE: ${{ secrets.TEST_KEYSTORE }}
+        if: env.TEST_KEYSTORE != ''
+        run: |
+          mkdir -p ~/.android && echo "$TEST_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
+          ./gradlew :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk app-test.apk
+
+      - run: cp app/build/outputs/apk/release/app-release.apk .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            app-release.apk
+            app-test.apk
+            notes.md
+          retention-days: 7
+
+  # No secrets and no write access here: it runs other people's actions.
+  check:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Fetch the version the phone has now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern app-release.apk --output previous.apk
+
+      - name: Let the virtual phone use the hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          pip install --quiet aiohttp
+
+      - name: Use the app on a virtual phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: python smoke/check.py --apk app-release.apk --over previous.apk --package io.github.garemat.crumpet
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: smoke/shots
+          retention-days: 14
+
+  release:
+    needs: [build, check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Release it, for the test app only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: gh release create "$TAG" *.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Crumpet Companion $TAG" --notes-file notes.md

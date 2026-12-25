@@ -25,14 +25,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.components.AssistantCard
@@ -44,6 +48,7 @@ import io.github.garemat.crumpet.ui.theme.Faint
 import io.github.garemat.crumpet.ui.theme.Jade
 import io.github.garemat.crumpet.ui.theme.Muted
 import io.github.garemat.crumpet.ui.theme.Ok
+import kotlinx.coroutines.launch
 
 @Composable
 fun SetupScreen(
@@ -57,14 +62,22 @@ fun SetupScreen(
     val savedToken by vm.token.collectAsStateWithLifecycle()
     val connected by vm.connected.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
-    val ghSaved by vm.ghToken.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
     val syncMsg by vm.syncMsg.collectAsStateWithLifecycle()
     val spotifyMsg by vm.spotifyMsg.collectAsStateWithLifecycle()
 
     var url by remember(savedUrl) { mutableStateOf(savedUrl) }
     var token by remember(savedToken) { mutableStateOf(savedToken) }
-    var gh by remember(ghSaved) { mutableStateOf(ghSaved) }
+
+    var healthOk by remember { mutableStateOf(false) }
+    var notifyOk by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(Unit) {  // also runs when a permission box closes
+        notifyOk = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        scope.launch { healthOk = runCatching { vm.health.hasAllPermissions() }.getOrDefault(false) }
+        onPauseOrDispose { }
+    }
 
     Column(
         Modifier
@@ -87,7 +100,7 @@ fun SetupScreen(
                 Text(status, color = if (connected) Ok else Muted)
             }
             Spacer(Modifier.height(14.dp))
-            Field("Brain URL  (e.g. https://crumpet)", url) { url = it }
+            Field("Brain address (e.g. http://10.0.0.1:8810)", url) { url = it }
             Spacer(Modifier.height(10.dp))
             Field("Device token", token, password = true) { token = it }
             Spacer(Modifier.height(14.dp))
@@ -112,14 +125,16 @@ fun SetupScreen(
             Text("Health Connect", color = Cream, style = MaterialTheme.typography.titleMedium)
             Text("Nutrition · weight · activity · sleep (read-only)", color = Faint, fontSize = 11.sp)
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onRequestHealth, modifier = Modifier.fillMaxWidth()) {
+            if (healthOk) Text("On", color = Ok, fontSize = 13.sp)
+            else OutlinedButton(onClick = onRequestHealth, modifier = Modifier.fillMaxWidth()) {
                 Text("Grant Health Connect", color = Jade)
             }
             Spacer(Modifier.height(12.dp))
             Text("Notifications", color = Cream, style = MaterialTheme.typography.titleMedium)
             Text("Receive Crumpet's nudges", color = Faint, fontSize = 11.sp)
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onRequestOther, modifier = Modifier.fillMaxWidth()) {
+            if (notifyOk) Text("On", color = Ok, fontSize = 13.sp)
+            else OutlinedButton(onClick = onRequestOther, modifier = Modifier.fillMaxWidth()) {
                 Text("Grant notifications", color = Jade)
             }
             Spacer(Modifier.height(12.dp))
@@ -183,10 +198,8 @@ fun SetupScreen(
                 color = Muted, fontSize = 13.sp,
             )
             Spacer(Modifier.height(10.dp))
-            Field("GitHub token (only needed while the repo is private)", gh, password = true) { gh = it }
-            Spacer(Modifier.height(10.dp))
             OutlinedButton(
-                onClick = { vm.setGhToken(gh); vm.checkForUpdate() },
+                onClick = { vm.checkForUpdate() },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Check for updates", color = Jade) }
         }

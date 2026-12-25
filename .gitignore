@@ -12,3 +12,4 @@ build/
 *.keystore
 *.jks
 app/release
+smoke/shots/

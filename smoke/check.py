@@ -1,0 +1,244 @@
+"""The release check: install the app on a virtual phone, use it like a person would, and fail if anything is off.
+
+    python smoke/check.py --apk new.apk --package io.github.garemat.crumpet [--over previous.apk] [--serial emulator-5554]
+
+With --over, the previous version is installed and paired first and the new one goes on top, as it does on the real phone.
+Screenshots land in smoke/shots. It can't judge the microphone, the wake word, battery use or GrapheneOS."""
+import argparse
+import html
+import json
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).parent
+SHOTS = HERE / "shots"
+problems: list[str] = []
+
+
+def adb(*args, binary=False):
+    out = subprocess.run([ADB, *(["-s", SERIAL] if SERIAL else []), *args], capture_output=True, timeout=120)
+    return out.stdout if binary else (out.stdout + out.stderr).decode(errors="replace")
+
+
+def sh(*args):
+    return adb("shell", *args)
+
+
+def screen():
+    """Everything on screen: (words, kind, box). An icon's description counts as its words."""
+    for _ in range(4):
+        sh("uiautomator", "dump", "/sdcard/ui.xml")
+        found = []
+        for node in re.findall(r"<node [^>]*>", sh("cat", "/sdcard/ui.xml")):
+            a = {k: html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', node)}
+            found.append((a.get("text") or a.get("content-desc", ""), a.get("class", ""),
+                          tuple(map(int, re.findall(r"\d+", a.get("bounds", "0,0,0,0"))))))
+        if found:
+            return found
+        time.sleep(.5)  # it refuses while something is animating
+    return []
+
+
+def see(words, seconds=12):
+    """The box of the lowest thing showing these words, once it's there."""
+    end = time.monotonic() + seconds
+    while True:
+        boxes = [box for text, _, box in screen() if words.lower() in text.lower()]
+        if boxes:
+            return max(boxes, key=lambda b: b[1])
+        if time.monotonic() > end:
+            return None
+
+
+def tap(box):
+    sh("input", "tap", str((box[0] + box[2]) // 2), str((box[1] + box[3]) // 2))
+    time.sleep(.6)
+
+
+def swipe_up():
+    sh("input", "swipe", "500", "1500", "500", "600", "200")
+    time.sleep(.5)
+
+
+def shot(name):
+    (SHOTS / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+
+
+def check(ok, what):
+    print("ok  " if ok else "FAIL", what, flush=True)
+    if not ok:
+        problems.append(what)
+        shot(f"problem-{len(problems)}")
+    return ok
+
+
+def process():
+    return sh("pidof", PACKAGE).strip()
+
+
+def brain(path="/seen"):
+    return json.load(urllib.request.urlopen(f"http://127.0.0.1:8810{path}", timeout=5))
+
+
+def launch(*extra):
+    sh("am", "start", "-W", "-n", f"{PACKAGE}/io.github.garemat.crumpet.MainActivity", *extra)
+
+
+def tab(name):
+    box = see(name)
+    if check(box, f"there is a {name} tab"):
+        tap(box)
+
+
+def pair():
+    tab("Settings")
+    for n, words in enumerate(("http://127.0.0.1:8810", "smoke-token")):
+        fields = [box for _, kind, box in screen() if kind.endswith("EditText")]
+        tap(fields[n])
+        sh("input", "text", words)
+        sh("input", "keyevent", "111")  # put the keyboard away without going back
+        time.sleep(.5)
+    tap(see("Save & connect"))
+    for _ in range(20):
+        if "smoke-token" in str(brain()["tokens"]):
+            return check(True, "it pairs and connects")
+        time.sleep(.5)
+    check(False, "it pairs and connects")
+
+
+def install(apk):
+    said = adb("install", "-r", "-g", apk)  # -g: permissions already granted, as on the real phone
+    if "Success" not in said:
+        sys.exit(f"FAIL couldn't install {apk}: {said[-400:]}")
+
+
+def use_it():
+    first = process()
+    check(see("Dentist"), "Home shows the calendar")
+    check(see("free till lunch"), "Home shows his last message")
+    check(not see("**", 0), "Home shows it without stray asterisks")
+    shot("home")
+    tap(see("free till lunch"))
+    check(see("Message"), "tapping his message opens the chat")
+
+    # Chat: his side, then a message there and back.
+    check(see("30%"), "Chat shows the conversation")
+    box = [b for _, kind, b in screen() if kind.endswith("EditText")]
+    if check(box, "Chat has somewhere to type"):
+        tap(box[-1])
+        sh("input", "text", "smoke%stest")
+        send = see("Send", 4)
+        if check(send, "Chat has a send button"):
+            tap(send)
+            check(see("Heard you: smoke test"), "a message gets a reply")
+        sh("input", "keyevent", "111")
+        time.sleep(.5)
+    shot("chat")
+
+    tab("Home")
+    tap(see("Dentist"))
+    check(see("+ Add"), "tapping the next event opens the calendar")
+    shot("calendar")
+    tab("Health")
+    check(see("Protein"), "Health opens")
+    shot("health")
+    tab("Apps")
+    check(see("Can't reach"), "Apps says so when it can't connect")
+    shot("apps")
+    tab("Settings")
+    check(see("Connected"), "Settings says it's connected")
+    shot("settings")
+    for words in ("Notifications", "Manage places", "Check for updates"):
+        for _ in range(6):
+            if see(words, 1):
+                break
+            swipe_up()
+        check(see(words, 2), f"Settings reaches {words}")
+        if words == "Notifications":
+            check(not see("Grant notifications", 1), "it doesn't ask for a permission it has")
+
+    # What another app, or a stale notification, could throw at it.
+    launch("-f", "0x20000000", "--es", "crumpet.route", "nonsense")  # single top: to the open app, or it's ignored
+    time.sleep(1.5)
+    check(process() == first, "a made-up screen name doesn't crash it")
+    first = process()
+
+    # Turned round, and back from the background.
+    sh("settings", "put", "system", "accelerometer_rotation", "0")
+    sh("settings", "put", "system", "user_rotation", "1")
+    time.sleep(2)
+    sh("settings", "put", "system", "user_rotation", "0")
+    sh("input", "keyevent", "3")
+    time.sleep(1)
+    launch()
+    check(see("Settings"), "it survives being turned round and coming back")
+    check(first and process() == first, "it never crashed or restarted")
+
+    # From cold: still paired, still knows the conversation.
+    sh("am", "force-stop", PACKAGE)
+    before = len(brain()["tokens"])
+    launch()
+    check(see("free till lunch"), "it opens again from cold")
+    for _ in range(20):
+        if len(brain()["tokens"]) > before:
+            break
+        time.sleep(.5)
+    check(len(brain()["tokens"]) > before, "it reconnects by itself")
+
+
+def main():
+    shutil.rmtree(SHOTS, ignore_errors=True)
+    SHOTS.mkdir()
+    server = subprocess.Popen([sys.executable, str(HERE / "brain.py")])
+    try:
+        adb("wait-for-device")
+        adb("reverse", "tcp:8810", "tcp:8810")
+        adb("uninstall", PACKAGE)
+        adb("logcat", "-c")
+        install(args.over or args.apk)
+        launch()
+        check(see("Settings", 30), "it opens")
+        pair()
+        if args.over:
+            install(args.apk)
+            before = len(brain()["tokens"])
+            launch()
+            for _ in range(30):
+                if len(brain()["tokens"]) > before:
+                    break
+                time.sleep(.5)
+            check(len(brain()["tokens"]) > before, "it's still paired after updating from the previous version")
+        tab("Home")
+        use_it()
+    except Exception as e:  # the script lost its way, which means the app wasn't where it should be
+        check(False, f"the check got stuck: {type(e).__name__}: {e}")
+    finally:
+        server.terminate()
+        crash = sh("run-as", PACKAGE, "cat", "files/last-crash.txt") if PACKAGE.endswith(".test") else ""
+        if "Crumpet" in crash:
+            print(crash[:3000])
+        log = [line for line in adb("logcat", "-d", "-b", "crash").splitlines() if "crumpet" in line.lower()]
+        if log:
+            check(False, "the system logged a crash")
+            print("\n".join(log[:30]))
+    print(f"\n{len(problems)} problem(s)")
+    for p in problems:
+        print(" -", p)
+    sys.exit(bool(problems))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--apk", required=True)
+    ap.add_argument("--package", required=True)
+    ap.add_argument("--over")
+    ap.add_argument("--serial", default="")
+    ap.add_argument("--adb", default="adb")
+    args = ap.parse_args()
+    PACKAGE, SERIAL, ADB = args.package, args.serial, args.adb
+    main()
