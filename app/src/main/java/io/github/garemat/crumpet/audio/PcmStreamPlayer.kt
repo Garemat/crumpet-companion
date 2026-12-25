@@ -13,9 +13,11 @@ import kotlinx.coroutines.delay
  *  Underruns between sentences are silence, not errors: AudioTrack just waits for the
  *  next write. One stream at a time; begin() cuts off whatever was playing. */
 object PcmStreamPlayer {
-    private var track: AudioTrack? = null
+    @Volatile private var track: AudioTrack? = null
     private var release: (() -> Unit)? = null
     private var framesWritten = 0L
+    @Volatile private var paused = false
+    private val levels = java.util.concurrent.ConcurrentLinkedDeque<Pair<Long, Float>>()  // (first frame, how loud), 80 ms each
 
     private val attrs = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANT)
@@ -31,6 +33,8 @@ object PcmStreamPlayer {
             .build()
         release = { am.abandonAudioFocusRequest(focus) }
         framesWritten = 0
+        paused = false
+        levels.clear()
         val minBuf = AudioTrack.getMinBufferSize(
             sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
         )
@@ -55,13 +59,52 @@ object PcmStreamPlayer {
     /** Blocking write (call on an IO dispatcher) — backpressure is the point. */
     fun write(buf: ByteArray, len: Int) {
         val t = track ?: return
+        measure(buf, len, t.sampleRate)
         var off = 0
         while (off < len) {
-            val n = t.write(buf, off, len - off)
-            if (n <= 0) return  // released/errored under us — the guard in drain() closes out
+            // A paused track takes less than it's given, or nothing: hold on to the rest.
+            while (paused && track === t) Thread.sleep(20)
+            if (track !== t) return
+            val n = runCatching { t.write(buf, off, len - off) }.getOrDefault(-1)
+            if (n < 0 || (n == 0 && !paused)) return  // released/errored under us — the guard in drain() closes out
             off += n
         }
         framesWritten += len / 2
+    }
+
+    private fun measure(buf: ByteArray, len: Int, rate: Int) {
+        val step = rate * 80 / 1000
+        var from = 0
+        while (from < len / 2) {
+            val to = minOf(from + step, len / 2)
+            var sum = 0L
+            for (i in from until to) {
+                val s = (buf[2 * i].toInt() and 0xFF) or (buf[2 * i + 1].toInt() shl 8)
+                sum += if (s >= 0) s else -s
+            }
+            levels.addLast(framesWritten + from to sum / (to - from) / 32768f)
+            from = to
+        }
+    }
+
+    /** The loudest he's been in the last half second or so, 0 to 1: what the microphone may be hearing back. */
+    fun level(): Float {
+        val t = track ?: return 0f
+        val now = runCatching { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrDefault(0L)
+        val from = now - t.sampleRate * 6L / 10
+        while ((levels.peekFirst()?.first ?: Long.MAX_VALUE) < from) levels.pollFirst()
+        return levels.asSequence().takeWhile { it.first < now + t.sampleRate / 10 }.maxOfOrNull { it.second } ?: 0f
+    }
+
+    /** Hush for a moment; [resume] carries on from the same word. */
+    fun pause() {
+        paused = true
+        runCatching { track?.pause() }
+    }
+
+    fun resume() {
+        runCatching { track?.play() }
+        paused = false
     }
 
     /** Wait until everything written has actually PLAYED, then release. Bounded by the
@@ -71,15 +114,14 @@ object PcmStreamPlayer {
         val total = framesWritten
         val rate = t.sampleRate.coerceAtLeast(1)
         val guardMs = total * 1000L / rate + 2_000
-        val start = android.os.SystemClock.elapsedRealtime()
-        runCatching {
-            while (t.playbackHeadPosition.toLong() and 0xFFFFFFFFL < total &&
-                android.os.SystemClock.elapsedRealtime() - start < guardMs
-            ) {
-                delay(50)
-            }
+        var waited = 0L
+        while (track === t && waited < guardMs &&
+            runCatching { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrDefault(total) < total
+        ) {
+            delay(50)
+            if (!paused) waited += 50
         }
-        stop()
+        if (track === t) stop()  // else someone has already moved on to another reply
     }
 
     /** Stop playback (if any) and release the track/focus; safe to call anytime. */
@@ -90,6 +132,7 @@ object PcmStreamPlayer {
             runCatching { t.release() }
         }
         track = null
+        paused = false
         release?.invoke()
         release = null
     }

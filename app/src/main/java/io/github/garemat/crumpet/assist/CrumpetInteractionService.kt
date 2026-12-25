@@ -111,13 +111,15 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
     override fun onCreateContentView(): View {
         val dp = context.resources.displayMetrics.density
         val text = TextView(context).apply {
-            setTextColor(Color.parseColor("#F3E7D3"))
+            setTextColor(Color.parseColor("#EAF2EC"))
             textSize = 17f
+            // While he's talking: be quiet and listen to me instead.
+            setOnClickListener { if (VoiceSession.state.value == VoiceState.Speaking) VoiceSession.interrupt() }
         }
         val close = TextView(context).apply {
             this.text = "✕"
             contentDescription = "Close"
-            setTextColor(Color.parseColor("#C9A25C"))
+            setTextColor(Color.parseColor("#9DB0A5"))
             textSize = 18f
             setPadding((20 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt())
             setOnClickListener { hide() }
@@ -126,9 +128,9 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding((24 * dp).toInt(), (14 * dp).toInt(), (18 * dp).toInt(), (14 * dp).toInt())
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F22A1E17"))
+                setColor(Color.parseColor("#F217221D"))
                 cornerRadius = 32 * dp
-                setStroke((1.5f * dp).toInt(), Color.parseColor("#C9A25C"))
+                setStroke((1.5f * dp).toInt(), Color.parseColor("#5FBF8F"))
             }
             addView(text)
             addView(close)
@@ -192,9 +194,9 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
             launch {
                 combine(Ear.listening, VoiceSession.state) { hearing, state ->
                     when {
+                        hearing -> "Listening…"  // first: he may be listening while paused mid-answer
                         state == VoiceState.Thinking -> "Thinking…"
-                        state == VoiceState.Speaking -> "Speaking…"
-                        hearing -> "Listening…"
+                        state == VoiceState.Speaking -> "Tap to interrupt"
                         else -> null
                     }
                 }.collect { if (it != null) say(it) }

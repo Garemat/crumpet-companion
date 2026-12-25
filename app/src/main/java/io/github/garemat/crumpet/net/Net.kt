@@ -210,14 +210,17 @@ object Net {
     }
 
     // ---- voice turn (PTT WAV) → /voice; reply audio ← /tts/<id> ----
-    /** [stream]=true asks the brain for the sentence-streamed contract (?stream=pcm):
+    /** [interject] = the reply (its tts id) this was said over the top of. Then "not ok" means carry on with it, and an
+     *  ok without a tts id means just be quiet. [ears] is a line for the brain's log on how listening went.
+     *  [stream]=true asks the brain for the sentence-streamed contract (?stream=pcm):
      *  the response returns right after STT and the tts id plays live via streamTts.
      *  An old brain ignores the query and answers the blocking WAV shape — VoiceResult
      *  tells them apart, so the caller degrades transparently. */
     suspend fun voice(base: String, token: String, wav: ByteArray, stream: Boolean = false,
-                      screen: String = "", screenDetail: String = ""): VoiceResult {
+                      screen: String = "", screenDetail: String = "", interject: String = "", ears: String = ""): VoiceResult {
         if (base.isBlank()) return VoiceResult(false, error = "Not paired.")
-        val url = if (stream) "$base/voice?stream=pcm" + (if (screen.isEmpty()) "" else "&screen=$screen") else "$base/voice"
+        val url = if (stream) "$base/voice?stream=pcm" + (if (screen.isEmpty()) "" else "&screen=$screen") +
+            (if (interject.isEmpty()) "" else "&interject=$interject") else "$base/voice"
         return client.post(url) {
             // STT + a full brain turn + TTS — same generous window as /attach.
             timeout {
@@ -226,6 +229,7 @@ object Net {
                 connectTimeoutMillis = 30_000
             }
             header("X-Crumpet-Token", token)
+            if (ears.isNotEmpty()) header("X-Crumpet-Ears", ears)
             if (screenDetail.isNotEmpty()) header("X-Crumpet-Screen", screenDetail)
             contentType(ContentType("audio", "wav"))
             setBody(wav)
