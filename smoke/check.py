@@ -160,6 +160,23 @@ def use_it():
     tap(see("Dentist"))
     check(see("+ Add"), "tapping the next event opens the calendar")
     shot("calendar")
+    # The Inbox: one yes, and a switch.
+    tab("Today")
+    box = see("2 things need a yes or no")
+    if check(box, "Today says what's waiting"):
+        tap(box)
+        check(see("Friday works for me"), "the Inbox shows the whole reply")
+        shot("inbox")
+        tap(next(b for text, _, b in screen() if text == "Send"))
+        check(see("Sent to Sam"), "pressing Send says it's sent")
+        check(brain()["pressed"] == [["mail-1", "send", ""]], "it sent that one, once")
+        switch = [b for _, kind, b in screen() if kind.endswith("Switch") or kind.endswith("CheckBox")] or [see("Chatting on Discord")]
+        w = int(re.search(r"(\d+)x", sh("wm", "size"))[1])
+        row = see("Chatting on Discord")
+        tap(switch[-1] if switch[-1] != row else (w - 130, row[1], w - 90, row[3] + 40))
+        time.sleep(1)
+        check(brain()["discord"] is False, "the Discord switch works")
+
     tab("Today")
     tap(see("steps"))
     check(see("Nutrition"), "tapping the health figures opens Health")
@@ -167,14 +184,32 @@ def use_it():
     settings()
     check(see("Connected"), "Settings says it's connected")
     shot("settings")
-    for words in ("Notifications", "Manage places", "Check for updates"):
+    check(not see("Device token", 0), "the address and token are tucked away once it's paired")
+    check(see("Finish setting up", 2), "Settings lists what Android still has to allow")
+    check(not see("So he can hear you", 0), "it doesn't ask for a permission it has")
+    check(see("Phone assistant", 2), "it asks to be the phone's assistant")
+    # Allow the rest behind its back, as if the user had just been through Android's settings.
+    listener = f"{PACKAGE}/io.github.garemat.crumpet.notify.NotificationReader"
+    service = f"{PACKAGE}/io.github.garemat.crumpet.assist.CrumpetInteractionService"
+    sh("input", "keyevent", "3")
+    sh("cmd", "notification", "allow_listener", listener)
+    sh("appops", "set", PACKAGE, "REQUEST_INSTALL_PACKAGES", "allow")
+    sh("settings", "put", "secure", "voice_interaction_service", service)
+    sh("settings", "put", "secure", "assistant", service)
+    time.sleep(1.5)
+    launch()
+    check(see("Talking to him"), "it comes back to Settings")
+    check(not see("Finish setting up", 0), "the setup list goes away once it's all allowed")
+    shot("settings-done")
+    for words in ("Manage places", "Check for updates"):
         for _ in range(6):
             if see(words, 1):
                 break
             swipe_up()
         check(see(words, 2), f"Settings reaches {words}")
-        if words == "Notifications":
-            check(not see("Grant notifications", 1), "it doesn't ask for a permission it has")
+    tap(see("Check for updates"))
+    check(see("up to date", 15) or see("Couldn't reach GitHub", 0) or see("is ready", 0), "checking for updates says what it found, right there")
+    shot("update")
 
     box = see("Open his apps", 2)
     if check(box, "Settings reaches his web apps"):

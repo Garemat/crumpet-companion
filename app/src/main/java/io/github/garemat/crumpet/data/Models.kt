@@ -83,12 +83,39 @@ data class InFrame(
     val size: Long? = null,                    // file: bytes
     val verb: String? = null,                  // action: navigate | media | wake_spotify (ActionRunner's table)
     val query: String? = null,                 // action navigate: destination (plain text, never a URI)
+    val screen: String? = null,                // push: where tapping it should land (a MainActivity route)
     val control: String? = null,               // action media: play | pause | next | prev
 ) {
     val pushId: Int? get() = id?.intOrNull                              // push / dismiss frames
     val fileId: String? get() = id?.takeIf { it.isString }?.content     // file frames
     val actionId: String? get() = fileId                                // action frames (same shape)
 }
+
+/** The Inbox (brain: core/inbox.py). The brain words the cards and picks the buttons; [stamp] goes back with a press,
+ *  so nothing happens if the card has changed since it was drawn. */
+@Serializable
+data class InboxState(
+    val said: String = "", val items: List<InboxCard> = emptyList(), val switches: List<InboxSwitch> = emptyList(),
+)
+
+@Serializable
+data class InboxCard(
+    val id: String, val title: String, val stamp: String, val who: String = "", val about: String = "",
+    val theirs: String = "", val his: String = "", val why: String = "", val buttons: List<InboxButton> = emptyList(),
+)
+
+/** [input] set = ask for words first, starting from it. [link] set = open that instead. */
+@Serializable
+data class InboxButton(
+    @SerialName("do") val action: String, val label: String, val main: Boolean = false,
+    val input: String? = null, val hint: String = "", val link: String? = null,
+)
+
+@Serializable
+data class InboxSwitch(val id: String, val label: String, val on: Boolean, val about: String = "")
+
+@Serializable
+data class InboxPress(@SerialName("do") val action: String, val stamp: String, val words: String)
 
 @Serializable
 data class HistMsg(val role: String, val text: String, val source: String? = null, val ts: String? = null)

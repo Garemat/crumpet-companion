@@ -90,7 +90,7 @@ class PresenceService : Service() {
                 when {
                     frame.type == "push" && !frame.text.isNullOrBlank() -> {
                         frame.pushId?.let { Net.ack(it) }             // confirm receipt
-                        postPush(frame.pushId ?: frame.text.hashCode(), frame.text)
+                        postPush(frame.pushId ?: frame.text.hashCode(), frame.text, frame.screen.orEmpty())
                     }
                     frame.type == "dismiss" -> frame.pushId?.let {    // read elsewhere → cancel here
                         NotificationManagerCompat.from(this@PresenceService).cancel(it)
@@ -158,22 +158,22 @@ class PresenceService : Service() {
         NotificationCompat.Builder(this, ONGOING_CHANNEL)
             .setContentTitle("Crumpet")
             .setContentText("Connected — listening for your nudges")
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
             .setContentIntent(openApp())
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .build()
 
-    private fun postPush(notifId: Int, text: String) {
+    private fun postPush(notifId: Int, text: String, screen: String) {
         if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
             val n = NotificationCompat.Builder(this, PUSH_CHANNEL)
                 .setContentTitle("Crumpet")
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setAutoCancel(true)
-                .setContentIntent(openApp())
+                .setContentIntent(openApp(screen))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 // Nudges can be presence-derived ("saw you leave the gym") — content stays
                 // off the lock screen (crumpet docs/backlog/presence.md threat model).
@@ -183,8 +183,12 @@ class PresenceService : Service() {
         }
     }
 
-    private fun openApp(): PendingIntent = PendingIntent.getActivity(
-        this, 0, Intent(this, MainActivity::class.java),
+    /** [screen]: a MainActivity route to land on. It's in the request code too, as Android ignores extras when it matches intents. */
+    private fun openApp(screen: String = ""): PendingIntent = PendingIntent.getActivity(
+        this, screen.hashCode(),
+        Intent(this, MainActivity::class.java).apply {
+            if (screen.isNotEmpty()) putExtra(MainActivity.EXTRA_ROUTE, screen).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        },
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

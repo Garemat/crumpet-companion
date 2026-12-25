@@ -30,11 +30,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
+import io.github.garemat.crumpet.ui.components.UpdateRow
 import io.github.garemat.crumpet.ui.inlineMarkdown
-import io.github.garemat.crumpet.ui.theme.Coral
 import io.github.garemat.crumpet.ui.theme.Green
 import io.github.garemat.crumpet.ui.theme.Ink
+import io.github.garemat.crumpet.ui.theme.Lime
 import io.github.garemat.crumpet.ui.theme.Muted
+import io.github.garemat.crumpet.ui.theme.OnBright
 import io.github.garemat.crumpet.ui.theme.SurfaceHigh
 import java.time.Instant
 import java.time.LocalDate
@@ -47,6 +49,7 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun TodayScreen(
     vm: AppViewModel, onChat: () -> Unit, onCalendar: () -> Unit, onHealth: () -> Unit, onSettings: () -> Unit,
+    waiting: Int, onInbox: () -> Unit,
 ) {
     val snapshot by vm.snapshot.collectAsStateWithLifecycle()
     val agenda by vm.agenda.collectAsStateWithLifecycle()
@@ -93,37 +96,18 @@ fun TodayScreen(
         }
 
         val update by vm.update.collectAsStateWithLifecycle()
-        val progress by vm.downloadProgress.collectAsStateWithLifecycle()
-        val updateError by vm.updateError.collectAsStateWithLifecycle()
-        val ctx = androidx.compose.ui.platform.LocalContext.current
-        update?.let { up ->
+        if (update != null) {
             Spacer(Modifier.height(14.dp))
-            SoftCard(fill = io.github.garemat.crumpet.ui.theme.SurfaceHigh) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Update available", color = Green, style = MaterialTheme.typography.titleMedium)
-                        Text("v${up.version} — you're on v${vm.currentVersion}", color = Muted, fontSize = 13.sp)
-                    }
-                    if (progress == null) {
-                        androidx.compose.material3.TextButton(onClick = { vm.downloadAndInstall(ctx) }) {
-                            Text("Update", color = Green, fontWeight = FontWeight.Bold)
-                        }
-                    } else {
-                        Text("${((progress ?: 0f) * 100).toInt()}%", color = Green, fontWeight = FontWeight.Bold)
-                    }
-                }
-                if (progress != null) {
-                    Spacer(Modifier.height(8.dp))
-                    androidx.compose.material3.LinearProgressIndicator(
-                        progress = { progress ?: 0f },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Green,
-                    )
-                }
-                updateError?.let { err ->
-                    Spacer(Modifier.height(8.dp))
-                    Text(err, color = Coral, fontSize = 13.sp)
-                }
+            SoftCard { UpdateRow(vm) }
+        }
+
+        if (waiting > 0) {
+            Spacer(Modifier.height(20.dp))
+            SoftCard(fill = Lime, onClick = onInbox) {
+                Text(
+                    if (waiting == 1) "1 thing needs a yes or no from you" else "$waiting things need a yes or no from you",
+                    color = OnBright, style = MaterialTheme.typography.titleMedium,
+                )
             }
         }
 

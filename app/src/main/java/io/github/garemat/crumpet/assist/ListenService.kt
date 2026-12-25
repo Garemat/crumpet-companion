@@ -59,7 +59,7 @@ class ListenService : Service() {
 
     private fun notification() = NotificationCompat.Builder(this, CHANNEL)
         .setContentTitle("Listening for \"hey crumpet\"")
-        .setSmallIcon(R.drawable.ic_launcher_foreground)
+        .setSmallIcon(R.drawable.ic_notification)
         .setOngoing(true)
         .setPriority(NotificationCompat.PRIORITY_MIN)
         .setContentIntent(PendingIntent.getActivity(

@@ -6,12 +6,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -24,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -36,6 +37,8 @@ import io.github.garemat.crumpet.geo.PresenceWorker
 import io.github.garemat.crumpet.push.PresenceService
 import io.github.garemat.crumpet.sync.SyncWorker
 import io.github.garemat.crumpet.ui.AppViewModel
+import io.github.garemat.crumpet.ui.InboxViewModel
+import io.github.garemat.crumpet.ui.screens.InboxScreen
 import io.github.garemat.crumpet.ui.screens.WebAppsScreen
 import io.github.garemat.crumpet.ui.screens.CalendarScreen
 import io.github.garemat.crumpet.ui.screens.ChatScreen
@@ -44,6 +47,8 @@ import io.github.garemat.crumpet.ui.screens.TodayScreen
 import io.github.garemat.crumpet.ui.screens.PlacesScreen
 import io.github.garemat.crumpet.ui.screens.SetupScreen
 import io.github.garemat.crumpet.ui.theme.Ink
+import io.github.garemat.crumpet.ui.theme.Lime
+import io.github.garemat.crumpet.ui.theme.OnBright
 import io.github.garemat.crumpet.ui.theme.SurfaceHigh
 import io.github.garemat.crumpet.ui.theme.Ground
 import io.github.garemat.crumpet.ui.theme.Surface
@@ -80,13 +85,14 @@ class MainActivity : ComponentActivity() {
 private enum class Dest(val route: String, val label: String, val icon: ImageVector) {
     Today("home", "Today", Icons.Outlined.Home),
     Chat("chat", "Chat", Icons.AutoMirrored.Outlined.Chat),
+    Inbox("inbox", "Inbox", Icons.Outlined.Inbox),
     Calendar("calendar", "Calendar", Icons.Outlined.CalendarMonth),
 }
 
 private val SCREENS = Dest.entries.map { it.route } + listOf("health", "setup", "apps", "places")
 
 @Composable
-private fun CrumpetApp(vm: AppViewModel = viewModel()) {
+private fun CrumpetApp(vm: AppViewModel = viewModel(), inbox: InboxViewModel = viewModel()) {
     val nav = rememberNavController()
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -101,16 +107,10 @@ private fun CrumpetApp(vm: AppViewModel = viewModel()) {
     val route by MainActivity.pendingRoute.collectAsStateWithLifecycle()
     LaunchedEffect(route) {
         // Any app can send this intent, and navigating to a screen that doesn't exist is a crash.
-        route?.let { if (it in SCREENS) nav.navigate(it) { launchSingleTop = true }; MainActivity.pendingRoute.value = null }
+        route?.let { if (it in SCREENS) nav.navigate(it) { popUpTo(nav.graph.findStartDestination().id); launchSingleTop = true }; MainActivity.pendingRoute.value = null }
     }
 
-    val healthLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        PermissionController.createRequestPermissionResultContract(),
-    ) { vm.syncNow() }
-
-    val grantLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { vm.refresh() }
+    val waiting = inbox.state.collectAsStateWithLifecycle().value?.items?.size ?: 0
 
     // Today is always the bottom of the pile. Restoring it instead would bring back whatever was open on top, like Settings.
     fun open(d: Dest) {
@@ -132,7 +132,11 @@ private fun CrumpetApp(vm: AppViewModel = viewModel()) {
                     NavigationBarItem(
                         selected = selected,
                         onClick = { open(d) },
-                        icon = { Icon(d.icon, d.label) },
+                        icon = {
+                            BadgedBox(badge = {
+                                if (d == Dest.Inbox && waiting > 0) Badge(containerColor = Lime, contentColor = OnBright) { Text("$waiting") }
+                            }) { Icon(d.icon, d.label) }
+                        },
                         label = { Text(d.label) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Ink,
@@ -151,10 +155,12 @@ private fun CrumpetApp(vm: AppViewModel = viewModel()) {
                 TodayScreen(
                     vm, onChat = { open(Dest.Chat) }, onCalendar = { open(Dest.Calendar) },
                     onHealth = { nav.navigate("health") }, onSettings = { nav.navigate("setup") },
+                    waiting = waiting, onInbox = { open(Dest.Inbox) },
                 )
             }
             composable("health") { HealthScreen(vm) }
             composable(Dest.Calendar.route) { CalendarScreen(vm) }
+            composable(Dest.Inbox.route) { InboxScreen(inbox) }
             composable(Dest.Chat.route) { ChatScreen(vm) }
             composable("apps") { WebAppsScreen(vm) }
             composable("places") { PlacesScreen() }
@@ -163,16 +169,10 @@ private fun CrumpetApp(vm: AppViewModel = viewModel()) {
                     vm = vm,
                     onOpenPlaces = { nav.navigate("places") },
                     onOpenApps = { nav.navigate("apps") },
-                    onRequestHealth = { healthLauncher.launch(vm.health.permissions) },
-                    onRequestOther = {
-                        grantLauncher.launch(
-                            arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
-                        )
-                    },
                     onConnect = { u, t ->
                         vm.savePairing(u, t)  // LaunchedEffect above starts the service once saved
                         android.widget.Toast.makeText(
-                            context, "Saved — connecting…", android.widget.Toast.LENGTH_SHORT,
+                            context, "Saved", android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     },
                 )

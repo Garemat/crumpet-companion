@@ -1,4 +1,5 @@
 """A pretend Crumpet for the release check: made-up chat and calendar on port 8810, and a record of what the app did."""
+import asyncio
 import json
 from datetime import date, timedelta
 
@@ -16,7 +17,14 @@ EVENTS = [
 ]
 HISTORY = [("user", "lights down a bit"), ("crumpet", "Living room's at 30%."),
            ("crumpet", "Morning. **Dentist** at nine, then you're free till lunch.")]
-seen = {"tokens": [], "messages": []}
+CARDS = [
+    dict(id="mail-1", stamp="s1", title="Reply to Sam", who="sam@example.com", about="Friday", theirs="Are you about on Friday?",
+         his="Friday works for me.", buttons=[dict(do="send", label="Send", main=True), dict(do="edit", label="Edit", input="Friday works for me."),
+                                              dict(do="drop", label="Don't send")]),
+    dict(id="note-1", stamp="s2", title="Remember this about Alex?", about="can't stand olives", why="may be a joke",
+         buttons=[dict(do="quiet", label="Keep to yourself", main=True), dict(do="drop", label="Forget it")]),
+]
+seen = {"tokens": [], "messages": [], "pressed": [], "discord": True}
 
 
 async def chat(request):
@@ -37,6 +45,26 @@ async def calendar(_):
     return web.json_response(dict(ok=True, days=60, events=EVENTS))
 
 
+def inbox(said=""):
+    return web.json_response(dict(said=said, items=CARDS, switches=[
+        dict(id="discord", label="Chatting on Discord", on=seen["discord"], about="Off, he answers nobody there.")]))
+
+
+async def press(request):
+    card = next(c for c in CARDS if c["id"] == request.match_info["id"])
+    said = await request.json()
+    if said["stamp"] != card["stamp"]:
+        return web.Response(status=400)
+    seen["pressed"].append([card["id"], said["do"], said["words"]])
+    CARDS.remove(card)
+    return inbox("Sent to Sam.")
+
+
+async def flip(request):
+    seen["discord"] = (await request.json())["on"]
+    return inbox()
+
+
 async def everything_else(_):
     return web.json_response(dict(ok=True))
 
@@ -45,6 +73,9 @@ def app():
     a = web.Application()
     a.router.add_get("/chat", chat)
     a.router.add_get("/calendar", calendar)
+    a.router.add_get("/admin/inbox", lambda _: asyncio.sleep(0, inbox()))
+    a.router.add_post("/admin/inbox/{id}", press)
+    a.router.add_post("/admin/switch/{id}", flip)
     a.router.add_get("/seen", lambda _: web.json_response(seen))
     a.router.add_route("*", "/{rest:.*}", everything_else)
     return a

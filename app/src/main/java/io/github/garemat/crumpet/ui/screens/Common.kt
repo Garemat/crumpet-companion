@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,7 +22,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.garemat.crumpet.ui.theme.Surface
 import io.github.garemat.crumpet.ui.theme.SurfaceHigh
+import io.github.garemat.crumpet.ui.theme.Green
 import io.github.garemat.crumpet.ui.theme.Ink
+import io.github.garemat.crumpet.ui.theme.Muted
+import io.github.garemat.crumpet.ui.theme.OnBright
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
@@ -45,6 +49,12 @@ fun SoftCard(
         content = content,
     )
 }
+
+@Composable
+fun switchColors() = SwitchDefaults.colors(
+    checkedTrackColor = Green, checkedThumbColor = OnBright,
+    uncheckedTrackColor = SurfaceHigh, uncheckedThumbColor = Muted, uncheckedBorderColor = Muted,
+)
 
 @Composable
 fun Meter(fraction: Float, color: Color, modifier: Modifier = Modifier) {

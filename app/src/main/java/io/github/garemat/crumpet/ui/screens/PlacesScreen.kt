@@ -1,9 +1,6 @@
 package io.github.garemat.crumpet.ui.screens
 
-import android.Manifest
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,11 +44,11 @@ import io.github.garemat.crumpet.geo.PlacesStore
 import io.github.garemat.crumpet.geo.PresenceCheck
 import io.github.garemat.crumpet.geo.PresenceWorker
 import io.github.garemat.crumpet.ui.theme.SurfaceHigh
+import io.github.garemat.crumpet.ui.theme.Coral
 import io.github.garemat.crumpet.ui.theme.Green
 import io.github.garemat.crumpet.ui.theme.Ink
 import io.github.garemat.crumpet.ui.theme.Muted
 import io.github.garemat.crumpet.ui.theme.OnBright
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /** One line on whether presence is really working, and why not. */
@@ -74,7 +71,7 @@ fun PresenceStatus() {
     val problem = PresenceCheck.problem(paused, saved.size, fine, background)
     Text(
         problem ?: if (last.isBlank()) "Hasn't checked yet" else "Last check $last",
-        color = if (problem != null || last.contains("couldn't")) Green else Green, fontSize = 13.sp,
+        color = if (problem != null || last.contains("couldn't")) Coral else Green, fontSize = 13.sp,
     )
 }
 
@@ -94,17 +91,6 @@ fun PlacesScreen() {
     var coords by remember { mutableStateOf("") }
     var radius by remember { mutableStateOf(150f) }
     var busy by remember { mutableStateOf(false) }
-    val fineGranted = remember { MutableStateFlow(PresenceWorker.hasLocationPermission(context)) }
-    val bgGranted = remember { MutableStateFlow(PresenceWorker.hasBackgroundPermission(context)) }
-    val fine by fineGranted.collectAsStateWithLifecycle()
-    val bg by bgGranted.collectAsStateWithLifecycle()
-
-    val fineLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { fineGranted.value = PresenceWorker.hasLocationPermission(context) }
-    val bgLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { bgGranted.value = PresenceWorker.hasBackgroundPermission(context) }
 
     fun save(place: Place) {
         scope.launch {
@@ -141,32 +127,9 @@ fun PlacesScreen() {
                         color = Muted, fontSize = 13.sp,
                     )
                 }
-                Switch(checked = !paused, onCheckedChange = { on ->
+                Switch(checked = !paused, colors = switchColors(), onCheckedChange = { on ->
                     scope.launch { store.setPaused(!on); if (on) PresenceWorker.kick(context) }
                 })
-            }
-            if (!fine || !bg) {
-                Spacer(Modifier.height(12.dp))
-                if (!fine) {
-                    OutlinedButton(
-                        onClick = {
-                            fineLauncher.launch(
-                                arrayOf(
-                                    Manifest.permission.ACCESS_FINE_LOCATION,
-                                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                                ),
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Grant location", color = Green) }
-                } else {
-                    // Android requires the background grant as its own deliberate step
-                    // ("Allow all the time" in settings) — correct friction for location.
-                    OutlinedButton(
-                        onClick = { bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Allow all the time (background)", color = Green) }
-                }
             }
         }
 
@@ -221,7 +184,7 @@ fun PlacesScreen() {
                         }
                     }
                 },
-                enabled = fine && !busy,
+                enabled = PresenceWorker.hasLocationPermission(context) && !busy,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = OnBright),
             ) { Text(if (busy) "Getting a fix…" else "Use current location") }

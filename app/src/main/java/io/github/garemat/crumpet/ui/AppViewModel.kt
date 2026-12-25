@@ -37,6 +37,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+private const val CHECKING = "Checking…"
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     val health = HealthRepo(app)
@@ -110,6 +112,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val downloadProgress = _downloadProgress.asStateFlow()
     private val _updateError = MutableStateFlow<String?>(null)
     val updateError = _updateError.asStateFlow()
+    private val _updateMsg = MutableStateFlow<String?>(null)
+    val updateMsg = _updateMsg.asStateFlow()
     val currentVersion: String = runCatching {
         app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "0.0.0"
     }.getOrDefault("0.0.0")
@@ -162,12 +166,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         updateChat { lines -> lines.map { if (it.id == id) it.copy(pending = false) else it } }
     }
 
-    fun checkForUpdate() = viewModelScope.launch {
-        _update.value = withContext(Dispatchers.IO) { Updater.check(currentVersion) }
+    /** On opening: only looks. */
+    private fun checkForUpdate() = viewModelScope.launch {
+        runCatching { withContext(Dispatchers.IO) { Updater.check(currentVersion) } }.onSuccess { _update.value = it }
+    }
+
+    /** Asked for by hand: look, download, and open the installer, in one go. */
+    fun updateNow(context: android.content.Context) = viewModelScope.launch {
+        if (_updateMsg.value == CHECKING || _downloadProgress.value != null) return@launch
+        _updateMsg.value = CHECKING
+        val found = runCatching { withContext(Dispatchers.IO) { Updater.check(currentVersion) } }
+        found.onSuccess { _update.value = it }
+        _updateMsg.value = when {
+            found.isFailure -> "Couldn't reach GitHub to check. Try again in a bit."
+            found.getOrNull() == null -> "You're up to date."
+            else -> null
+        }
+        if (found.getOrNull() != null) downloadAndInstall(context)
     }
 
     fun downloadAndInstall(context: android.content.Context) = viewModelScope.launch {
         val avail = _update.value ?: return@launch
+        if (_downloadProgress.value != null) return@launch
         _updateError.value = null
         _downloadProgress.value = 0f
         runCatching {
@@ -227,15 +247,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val msg = withContext(Dispatchers.IO) {
             val (base, tok, _) = prefs.config()
             when {
-                base.isBlank() || tok.isBlank() -> "Not paired — set the brain URL + token in Connect first."
+                base.isBlank() || tok.isBlank() -> "Not connected to Crumpet yet."
                 !health.available -> "Health Connect isn't available on this device."
-                !health.hasAnyPermission() -> "No Health Connect permissions granted — tap Grant above."
+                !health.hasAnyPermission() -> "Health Connect isn't allowed yet. See the top of Settings."
                 else -> runCatching {
                     // Per-type sync: run with what's granted, and NAME what isn't — a missing
                     // grant should be visible here, not a silent gap in the data.
                     val missing = health.missingTypes()
                     val note = if (missing.isEmpty()) ""
-                               else " Not synced (permission off): ${missing.joinToString(", ")} — tap Grant above."
+                               else " Not synced (permission off): ${missing.joinToString(", ")} . See the top of Settings."
                     val records = health.recentRecords(SyncWindow.days(prefs.config().third))
                     if (records.isEmpty())
                         "Read 0 records from Health Connect — nothing's being written there yet (check the source apps, e.g. MyFitnessPal → Health Connect).$note"
@@ -262,7 +282,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _spotifyMsg.value = "Connecting to Spotify…"
         val err = SpotifyWake.connect(getApplication(), showAuth = true)
         _spotifyMsg.value = err
-            ?: "Connected — Crumpet can now wake Spotify on this phone."
+            ?: "Connected."
+        if (err == null) prefs.setSpotifyConnected()
     }
 
     fun sendChat(text: String) {

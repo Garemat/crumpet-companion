@@ -5,6 +5,10 @@ import io.github.garemat.crumpet.data.CalCreateBody
 import io.github.garemat.crumpet.data.CalendarListResponse
 import io.github.garemat.crumpet.data.HealthRecord
 import io.github.garemat.crumpet.data.InFrame
+import io.github.garemat.crumpet.data.InboxButton
+import io.github.garemat.crumpet.data.InboxCard
+import io.github.garemat.crumpet.data.InboxPress
+import io.github.garemat.crumpet.data.InboxState
 import io.github.garemat.crumpet.data.IngestBatch
 import io.github.garemat.crumpet.data.IngestResult
 import io.github.garemat.crumpet.data.OutMessage
@@ -31,6 +35,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.prepareGet
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -142,6 +147,33 @@ object Net {
             400 -> resp.bodyAsText().take(200).ifBlank { "the brain refused it" }
             else -> throw IllegalStateException("calendar delete ${resp.status.value}")
         }
+    }
+
+    // ---- the Inbox ----
+    suspend fun inbox(base: String, token: String): InboxState =
+        inboxAnswer(client.get("$base/admin/inbox") { header("X-Crumpet-Token", token); timeout { requestTimeoutMillis = 15_000 } })
+
+    suspend fun inboxPress(base: String, token: String, card: InboxCard, button: InboxButton, words: String): InboxState =
+        inboxAnswer(client.post("$base/admin/inbox/${card.id}") {
+            // He may be writing a draft, which takes a model up to a minute, or sending an email.
+            timeout { requestTimeoutMillis = 100_000; socketTimeoutMillis = 100_000 }
+            header("X-Crumpet-Token", token)
+            contentType(ContentType.Application.Json)
+            setBody(InboxPress(button.action, card.stamp, words))
+        })
+
+    suspend fun inboxSwitch(base: String, token: String, id: String, on: Boolean): InboxState =
+        inboxAnswer(client.post("$base/admin/switch/$id") {
+            timeout { requestTimeoutMillis = 15_000 }
+            header("X-Crumpet-Token", token)
+            contentType(ContentType.Application.Json)
+            setBody(mapOf("on" to on))
+        })
+
+    /** 409 = the card had changed and nothing was done; it carries the list as it is now, like a 200. */
+    private suspend fun inboxAnswer(resp: HttpResponse): InboxState {
+        if (resp.status.value != 200 && resp.status.value != 409) throw IllegalStateException("inbox ${resp.status.value}")
+        return resp.body()
     }
 
     // ---- attachment (photo / PDF / doc) → /attach ----
