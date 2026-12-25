@@ -91,6 +91,13 @@ class CrumpetInteractionService : VoiceInteractionService() {
             )
         }
 
+        /** Would someone picking it up have to unlock it? Screen off counts: it's about to be. */
+        fun needsUnlocking(context: Context): Boolean {
+            val guard = context.getSystemService(KeyguardManager::class.java)
+            return guard.isDeviceSecure &&
+                (guard.isDeviceLocked || !context.getSystemService(PowerManager::class.java).isInteractive)
+        }
+
         fun isLocked(context: Context): Boolean =
             context.getSystemService(KeyguardManager::class.java).isKeyguardLocked ||
                 !context.getSystemService(PowerManager::class.java).isInteractive
@@ -195,7 +202,7 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
                 combine(Ear.listening, VoiceSession.state) { hearing, state ->
                     when {
                         hearing -> "Listening…"  // first: he may be listening while paused mid-answer
-                        state == VoiceState.Thinking -> "Thinking…"
+                        state == VoiceState.Thinking -> VoiceSession.note.value ?: "Thinking…"
                         state == VoiceState.Speaking -> "Tap to interrupt"
                         else -> null
                     }

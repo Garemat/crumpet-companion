@@ -218,10 +218,11 @@ object Net {
      *  An old brain ignores the query and answers the blocking WAV shape — VoiceResult
      *  tells them apart, so the caller degrades transparently. */
     suspend fun voice(base: String, token: String, wav: ByteArray, stream: Boolean = false,
-                      screen: String = "", screenDetail: String = "", interject: String = "", ears: String = ""): VoiceResult {
+                      screen: String = "", screenDetail: String = "", interject: String = "", ears: String = "",
+                      locked: Boolean = false): VoiceResult {
         if (base.isBlank()) return VoiceResult(false, error = "Not paired.")
         val url = if (stream) "$base/voice?stream=pcm" + (if (screen.isEmpty()) "" else "&screen=$screen") +
-            (if (interject.isEmpty()) "" else "&interject=$interject") else "$base/voice"
+            (if (interject.isEmpty()) "" else "&interject=$interject") + (if (locked) "&locked=1" else "") else "$base/voice"
         return client.post(url) {
             // STT + a full brain turn + TTS — same generous window as /attach.
             timeout {
@@ -245,6 +246,10 @@ object Net {
             contentType(ContentType.Application.OctetStream)
             setBody(pcm)
         }.also { check(it.status.value == 200) }.body()
+
+    /** The phone is unlocked now ([VoiceResult.needUnlock]); answers like [voice]. */
+    suspend fun voiceUnlocked(base: String, token: String, id: String): VoiceResult =
+        client.post("$base/voice/unlocked/$id") { header("X-Crumpet-Token", token) }.also { check(it.status.value == 200) }.body()
 
     /** The screenshot a voice turn asked for ([VoiceResult.needScreen]); answers like [voice]. */
     suspend fun voiceScreen(base: String, token: String, id: String, jpeg: ByteArray): VoiceResult =
