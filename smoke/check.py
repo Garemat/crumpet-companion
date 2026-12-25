@@ -246,9 +246,12 @@ def use_it():
     check(see("Talking to him"), "it comes back to Settings")
     check(not see("Finish setting up", 0), "the setup list goes away once it's all allowed")
     shot("settings-done")
-    for words in ("Manage places", "Check for updates"):
-        check(scroll_to(words), f"Settings reaches {words}")
-    tap(see("Check for updates"))
+    check(scroll_to("Manage places"), "Settings reaches Manage places")
+    scroll_to("Open his apps")  # just below
+    if not see("is ready", 0):  # it looks when it's opened; with a newer release out the button is "Update"
+        box = see("Check for updates")
+        if check(box, "Settings reaches Check for updates"):
+            tap(box)
     check(see("up to date", 15) or see("Couldn't reach GitHub", 0) or see("is ready", 0), "checking for updates says what it found, right there")
     shot("update")
 
