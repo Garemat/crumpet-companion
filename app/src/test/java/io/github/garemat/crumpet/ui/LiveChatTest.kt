@@ -28,4 +28,18 @@ class LiveChatTest {
         lines = LiveChat.finish(lines, "a", "one", "First, in full.", null)
         assertEquals(listOf("Morning.", "one", "First, in full.", "two", "Second"), texts(lines))
     }
+
+    @Test fun `their words show as they say them, until the turn has them`() {
+        assertEquals(before, LiveChat.withHearing(before, ""))
+        assertEquals(listOf("Morning.", "what's the"), texts(LiveChat.withHearing(before, "what's the")))
+        val sent = LiveChat.add(before, "a", "what's the weather", null, null)
+        assertEquals(sent, LiveChat.withHearing(sent, "what's the weather"))
+        val answering = LiveChat.add(sent, "a", null, "Twelve degrees.", null)  // and now they talk over him
+        assertEquals("no, tomorrow", LiveChat.withHearing(answering, "no, tomorrow").last().text)
+    }
+
+    @Test fun `somewhere small, the end of it is kept`() {
+        assertEquals("short", LiveChat.tail("short"))
+        assertEquals("…three four", LiveChat.tail("one two three four", 13))
+    }
 }

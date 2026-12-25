@@ -23,7 +23,7 @@ class VoiceRecorder {
     private val buffer = ByteArrayOutputStream()
 
     @SuppressLint("MissingPermission")
-    fun start(): Boolean {
+    fun start(onSound: (ByteArray) -> Unit = {}): Boolean {
         if (record != null) return true
         val minBuf = AudioRecord.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
@@ -50,7 +50,10 @@ class VoiceRecorder {
             val cap = SAMPLE_RATE * 2 * MAX_SECONDS
             while (record === rec && buffer.size() < cap) {
                 val n = rec.read(chunk, 0, chunk.size)
-                if (n > 0) synchronized(buffer) { buffer.write(chunk, 0, n) }
+                if (n > 0) {
+                    synchronized(buffer) { buffer.write(chunk, 0, n) }
+                    onSound(chunk.copyOf(n))
+                }
                 else if (n < 0) break
             }
         }.apply { start() }

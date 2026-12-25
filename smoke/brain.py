@@ -99,6 +99,22 @@ async def transcript_act(request):
     return web.json_response(dict(ok=True))
 
 
+async def ear(request):
+    """The words so far, a few more each time; it only says they've finished to someone who didn't tap."""
+    seen["heard"] = seen.get("heard", 0) + 1 if request.query["at"] != "0" else 1
+    seen["pieces"] = seen.get("pieces", 0) + 1
+    await request.read()
+    words = "put the kettle on and tell me when it has boiled".split()[:seen["heard"] // 2]
+    over = seen["heard"] > 40 and "dictated" not in request.query
+    return web.json_response(dict(verdict="done" if over else "more", words=" ".join(words)))
+
+
+async def voice(request):
+    await request.read()
+    await asyncio.sleep(2)  # thinking
+    return web.json_response(dict(ok=True, heard="put the kettle on", reply="On it.", end_conversation=True))
+
+
 async def everything_else(_):
     return web.json_response(dict(ok=True))
 
@@ -114,6 +130,8 @@ def app():
     a.router.add_get("/admin/inbox", lambda _: asyncio.sleep(0, inbox()))
     a.router.add_post("/admin/inbox/{id}", press)
     a.router.add_post("/admin/switch/{id}", flip)
+    a.router.add_post("/voice/ear/{id}", ear)
+    a.router.add_post("/voice", voice)
     a.router.add_get("/seen", lambda _: web.json_response(seen))
     a.router.add_route("*", "/{rest:.*}", everything_else)
     return a

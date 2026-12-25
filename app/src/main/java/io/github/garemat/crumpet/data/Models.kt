@@ -66,7 +66,7 @@ data class VoiceResult(
 
 /** [verdict]: "more" | "done" | "nobody". Empty from a brain that doesn't do this. */
 @Serializable
-data class EarResult(val verdict: String = "")
+data class EarResult(val verdict: String = "", val words: String = "")
 
 // ---- chat gateway frames (mirror crumpet/gateway/chat_ws.py) ----
 @Serializable

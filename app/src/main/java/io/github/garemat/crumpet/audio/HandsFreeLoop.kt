@@ -324,6 +324,8 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
         var silentSince = 0L
         val check = checking ?: EndCheck(context, if (called) "&called=1" else "")
         notThem = false
+        var kept = false
+        if (checking == null) VoiceSession.hearing("")
         try {
             while (running) {
                 if (dismissed) return null
@@ -364,12 +366,13 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                     silentSince = 0L
                 }
             }
+            kept = heardSpeech || check.verdict == "done"
         } finally {
             check.close()
+            if (!kept) VoiceSession.hearing("")
             _listening.value = false
         }
-        if (check.verdict == "done") heardSpeech = true
-        if (!heardSpeech) return null
+        if (!kept) return null
         val bytes = pcm.toByteArray()
         Log.d("VoiceTiming", "captured ${bytes.size / 32}ms speech in " +
             "${SystemClock.elapsedRealtime() - started}ms of listening")

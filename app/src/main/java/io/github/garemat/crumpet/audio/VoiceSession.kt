@@ -45,6 +45,14 @@ object VoiceSession {
     private val _note = MutableStateFlow<String?>(null)
     val note = _note.asStateFlow()
 
+    /** What the user is saying, as the brain makes it out; it firms up as they go on. "" once he's answering. */
+    private val _hearing = MutableStateFlow("")
+    val hearing = _hearing.asStateFlow()
+    fun hearing(words: String) { _hearing.value = words }
+
+    /** Only for the words while recording by tap: the user says when it's over. */
+    private var dictation: EndCheck? = null
+
     // The last turn's outcome, read by HandsFreeLoop once the turn is done: did the brain's
     // shared policy say the conversation is over (a stop phrase), or did the turn fail? Either
     // way the loop stops chaining follow-ups. Set true up-front and cleared only on a clean,
@@ -75,7 +83,9 @@ object VoiceSession {
         when (_state.value) {
             VoiceState.Idle -> {
                 _note.value = null
-                if (recorder.start()) _state.value = VoiceState.Recording
+                hearing("")
+                val check = EndCheck(context, "&dictated=1").also { dictation = it }
+                if (recorder.start(check::add)) _state.value = VoiceState.Recording
                 else _note.value = "Couldn't open the microphone."
             }
             VoiceState.Recording -> send(context.applicationContext)
@@ -98,6 +108,8 @@ object VoiceSession {
         turnJob = null
         speaking = null
         if (_state.value == VoiceState.Recording) recorder.stop()  // drop the capture — mic off
+        dictation?.close()
+        hearing("")
         TtsPlayer.stop()
         PcmStreamPlayer.stop()
         _state.value = VoiceState.Idle
@@ -106,7 +118,9 @@ object VoiceSession {
     private fun send(app: Context) {
         turnJob = scope.launch {
             val wav = withContext(Dispatchers.IO) { recorder.stop() }
+            dictation?.close()
             if (wav == null) {
+                hearing("")
                 _state.value = VoiceState.Idle  // fumbled tap — too short to be speech
                 return@launch
             }
@@ -141,6 +155,7 @@ object VoiceSession {
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            hearing("")
             return@async Interjection.Nothing
         }
         if (!result.ok) return@async if (result.error == "own voice") Interjection.OwnVoice else Interjection.Nothing
@@ -164,7 +179,7 @@ object VoiceSession {
             r.needScreen?.let { id ->
                 Net.voiceScreen(base, tok, id, ScreenShare.jpeg() ?: error("the screenshot is gone"))
             } ?: r
-        }
+        }.also { hearing("") }
 
     private suspend fun turn(app: Context, wav: ByteArray) {
         _state.value = VoiceState.Thinking
@@ -186,6 +201,7 @@ object VoiceSession {
                 "Taking me a while — the answer will land in chat when it's ready."
             else
                 "Voice failed: ${e.message?.take(80) ?: "can't reach the brain"}"
+            hearing("")
             _state.value = VoiceState.Idle
             return
         }

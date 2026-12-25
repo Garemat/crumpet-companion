@@ -37,7 +37,9 @@ class EndCheck(context: Context, how: String) {
                 val piece = ByteArrayOutputStream().apply { write(first) }
                 while (piece.size() < PIECE) piece.write(heard.receive())
                 while (true) piece.write(heard.tryReceive().getOrNull() ?: break)
-                val said = Net.ear(base, token, id, sent / 2, piece.toByteArray(), how).verdict
+                val answer = Net.ear(base, token, id, sent / 2, piece.toByteArray(), how)
+                val said = answer.verdict
+                if (answer.words.isNotEmpty()) VoiceSession.hearing(answer.words)
                 sent += piece.size()
                 if (said.isEmpty()) break  // not a brain that knows about this
                 lastAnswer = android.os.SystemClock.elapsedRealtime()
