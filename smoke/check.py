@@ -39,6 +39,11 @@ def screen():
             a = {k: html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', node)}
             found.append((a.get("text") or a.get("content-desc", ""), a.get("class", ""),
                           tuple(map(int, re.findall(r"\d+", a.get("bounds", "0,0,0,0"))))))
+        frozen = next((text for text, *_ in found if "isn't responding" in text or "keeps stopping" in text), "")
+        if frozen and "Crumpet" not in frozen:  # the phone's own launcher does this on a slow machine
+            print("     (closed:", frozen + ")")
+            tap(next(box for text, _, box in found if text in ("Close app", "Wait", "OK")))
+            continue
         if found:
             return found
         time.sleep(.5)  # it refuses while something is animating
@@ -119,6 +124,7 @@ def install(apk):
 
 
 def use_it():
+    check(not see("isn't responding", 0), "it isn't frozen")
     first = process()
     check(see("Dentist"), "Home shows the calendar")
     check(see("free till lunch"), "Home shows his last message")
