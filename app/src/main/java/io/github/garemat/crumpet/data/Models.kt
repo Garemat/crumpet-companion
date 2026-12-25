@@ -58,6 +58,8 @@ data class VoiceResult(
     // The question was about the screen: post the screenshot to /voice/screen/<this> to continue.
     /** Not clearly the user's voice, and the phone is locked: once it isn't, post to /voice/unlocked/<this> for the answer. */
     @SerialName("need_unlock") val needUnlock: String? = null,
+    /** He was asked to transcribe: once he has said so, record under this id ([TranscribeService]). */
+    val transcribe: String? = null,
     @SerialName("need_screen") val needScreen: String? = null,
     @SerialName("end_conversation") val endConversation: Boolean = false,
 )
@@ -97,6 +99,28 @@ data class InFrame(
     val liveId: String? get() = fileId                                  // live / exchange frames: one voice turn
     val actionId: String? get() = fileId                                // action frames (same shape)
 }
+
+/** A conversation he was asked to write down (brain: core/transcripts.py). */
+@Serializable
+data class TranscriptRow(
+    val id: String, val started: String = "", val state: String = "", val minutes: Float = 0f, val people: Int = 0, val about: String = "",
+)
+
+@Serializable
+data class TranscriptList(val transcripts: List<TranscriptRow> = emptyList())
+
+@Serializable
+data class TranscriptLine(val who: String, val at: Float = 0f, val text: String = "")
+
+@Serializable
+data class Transcript(
+    val id: String, val started: String = "", val minutes: Float = 0f, val people: Int = 0, val summary: String = "",
+    val lines: List<TranscriptLine> = emptyList(),
+)
+
+/** What the brain has so far, in samples, and whether it heard the user say stop. */
+@Serializable
+data class TranscriptGot(val size: Long, val stop: Boolean = false)
 
 /** The Inbox (brain: core/inbox.py). The brain words the cards and picks the buttons; [stamp] goes back with a press,
  *  so nothing happens if the card has changed since it was drawn. */

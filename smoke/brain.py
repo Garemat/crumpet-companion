@@ -24,7 +24,7 @@ CARDS = [
     dict(id="note-1", stamp="s2", title="Remember this about Alex?", about="can't stand olives", why="may be a joke",
          buttons=[dict(do="quiet", label="Keep to yourself", main=True), dict(do="drop", label="Forget it")]),
 ]
-seen = {"tokens": [], "messages": [], "pressed": [], "discord": True}
+seen = {"tokens": [], "messages": [], "pressed": [], "discord": True, "sound": 0, "ended": 0, "renamed": []}
 
 
 async def chat(request):
@@ -70,6 +70,35 @@ async def flip(request):
     return inbox()
 
 
+SAID = [dict(who="You", at=0.5, text="Shall we dig the garden on Saturday?"), dict(who="Speaker 1", at=4.2, text="Fine, I'll bring a spade.")]
+
+
+async def transcripts(request):
+    if request.method == "POST":
+        return web.json_response(dict(id="talk-0001"))
+    done = dict(id="talk-0001", started=day(0, "T10:00:00"), state="done", minutes=1.2, people=2, about="About digging the garden.")
+    return web.json_response(dict(transcripts=[done] if seen["ended"] else []))
+
+
+async def transcript(_):
+    return web.json_response(dict(id="talk-0001", started=day(0, "T10:00:00"), minutes=1.2, people=2, summary="About digging the garden.", lines=SAID))
+
+
+async def transcript_act(request):
+    act = request.match_info["act"]
+    if act == "sound":
+        if request.query["at"] == str(seen["sound"]):
+            seen["sound"] += len(await request.read()) // 2
+        return web.json_response(dict(size=seen["sound"], stop=False))
+    if act == "end":
+        seen["ended"] += 1
+    if act == "rename":
+        new = await request.json()
+        seen["renamed"].append([new["old"], new["new"]])
+        SAID[1]["who"] = new["new"]
+    return web.json_response(dict(ok=True))
+
+
 async def everything_else(_):
     return web.json_response(dict(ok=True))
 
@@ -78,6 +107,10 @@ def app():
     a = web.Application()
     a.router.add_get("/chat", chat)
     a.router.add_get("/calendar", calendar)
+    a.router.add_get("/transcripts", transcripts)
+    a.router.add_post("/transcripts", transcripts)
+    a.router.add_get("/transcripts/{id}", transcript)
+    a.router.add_post("/transcripts/{id}/{act}", transcript_act)
     a.router.add_get("/admin/inbox", lambda _: asyncio.sleep(0, inbox()))
     a.router.add_post("/admin/inbox/{id}", press)
     a.router.add_post("/admin/switch/{id}", flip)

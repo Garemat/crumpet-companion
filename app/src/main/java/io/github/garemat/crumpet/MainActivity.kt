@@ -44,6 +44,7 @@ import io.github.garemat.crumpet.ui.screens.CalendarScreen
 import io.github.garemat.crumpet.ui.screens.ChatScreen
 import io.github.garemat.crumpet.ui.screens.HealthScreen
 import io.github.garemat.crumpet.ui.screens.TodayScreen
+import io.github.garemat.crumpet.ui.screens.TranscriptsScreen
 import io.github.garemat.crumpet.ui.screens.PlacesScreen
 import io.github.garemat.crumpet.ui.screens.SetupScreen
 import io.github.garemat.crumpet.ui.theme.Ink
@@ -89,7 +90,7 @@ private enum class Dest(val route: String, val label: String, val icon: ImageVec
     Calendar("calendar", "Calendar", Icons.Outlined.CalendarMonth),
 }
 
-private val SCREENS = Dest.entries.map { it.route } + listOf("health", "setup", "apps", "places")
+private val SCREENS = Dest.entries.map { it.route } + listOf("health", "setup", "apps", "places", "transcripts")
 
 @Composable
 private fun CrumpetApp(vm: AppViewModel = viewModel(), inbox: InboxViewModel = viewModel()) {
@@ -155,7 +156,7 @@ private fun CrumpetApp(vm: AppViewModel = viewModel(), inbox: InboxViewModel = v
                 TodayScreen(
                     vm, onChat = { open(Dest.Chat) }, onCalendar = { open(Dest.Calendar) },
                     onHealth = { nav.navigate("health") }, onSettings = { nav.navigate("setup") },
-                    waiting = waiting, onInbox = { open(Dest.Inbox) },
+                    waiting = waiting, onInbox = { open(Dest.Inbox) }, onTranscripts = { nav.navigate("transcripts") },
                 )
             }
             composable("health") { HealthScreen(vm) }
@@ -163,6 +164,7 @@ private fun CrumpetApp(vm: AppViewModel = viewModel(), inbox: InboxViewModel = v
             composable(Dest.Inbox.route) { InboxScreen(inbox) }
             composable(Dest.Chat.route) { ChatScreen(vm) }
             composable("apps") { WebAppsScreen(vm) }
+            composable("transcripts") { TranscriptsScreen() }
             composable("places") { PlacesScreen() }
             composable("setup") {
                 SetupScreen(
