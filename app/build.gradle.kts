@@ -88,6 +88,11 @@ android {
     }
 }
 
+// Test builds get sent to the phone by hand: compressing the speech library gets them under the 30 MB limit.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { it.packaging.jniLibs.useLegacyPackaging.set(true) }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
