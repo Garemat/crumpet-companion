@@ -71,6 +71,15 @@ def swipe_up():
     time.sleep(.5)
 
 
+def scroll_to(words):
+    """Phones differ in height: what's on screen on one is below the fold on another."""
+    for _ in range(6):
+        if box := see(words, 1):
+            return box
+        swipe_up()
+    return see(words, 2)
+
+
 def shot(name):
     (SHOTS / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
 
@@ -202,16 +211,12 @@ def use_it():
     check(not see("Finish setting up", 0), "the setup list goes away once it's all allowed")
     shot("settings-done")
     for words in ("Manage places", "Check for updates"):
-        for _ in range(6):
-            if see(words, 1):
-                break
-            swipe_up()
-        check(see(words, 2), f"Settings reaches {words}")
+        check(scroll_to(words), f"Settings reaches {words}")
     tap(see("Check for updates"))
     check(see("up to date", 15) or see("Couldn't reach GitHub", 0) or see("is ready", 0), "checking for updates says what it found, right there")
     shot("update")
 
-    box = see("Open his apps", 2)
+    box = scroll_to("Open his apps")
     if check(box, "Settings reaches his web apps"):
         tap(box)
         check(see("Can't reach"), "his web apps say so when they can't connect")
