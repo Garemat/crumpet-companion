@@ -261,10 +261,10 @@ object Net {
      *  tells them apart, so the caller degrades transparently. */
     suspend fun voice(base: String, token: String, wav: ByteArray, stream: Boolean = false,
                       screen: String = "", screenDetail: String = "", interject: String = "", ears: String = "",
-                      locked: Boolean = false): VoiceResult {
+                      locked: Boolean = false, sure: Boolean = false): VoiceResult {
         if (base.isBlank()) return VoiceResult(false, error = "Not paired.")
         val url = if (stream) "$base/voice?stream=pcm" + (if (screen.isEmpty()) "" else "&screen=$screen") +
-            (if (interject.isEmpty()) "" else "&interject=$interject") + (if (locked) "&locked=1" else "") + "&can=transcribe" else "$base/voice"
+            (if (interject.isEmpty()) "" else "&interject=$interject") + (if (sure) "&sure=1" else "") + (if (locked) "&locked=1" else "") + "&can=transcribe" else "$base/voice"
         return client.post(url) {
             // STT + a full brain turn + TTS — same generous window as /attach.
             timeout {
@@ -280,7 +280,7 @@ object Net {
         }.body()
     }
 
-    /** The next piece of what the mic is hearing ([at] samples came before it): has the user finished? [how]: "&over=1", they're talking over him; "&called=1", they've just said his name. */
+    /** The next piece of what the mic is hearing ([at] samples came before it): has the user finished? [how]: "&over=1", they're talking over him; "&called=1", they've just said his name; "&live=1&over=<reply>", is it them, while he talks on? */
     suspend fun ear(base: String, token: String, id: String, at: Int, pcm: ByteArray, how: String): EarResult =
         client.post("$base/voice/ear/$id?at=$at$how") {
             timeout { requestTimeoutMillis = 1500; socketTimeoutMillis = 1500; connectTimeoutMillis = 1500 }

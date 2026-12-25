@@ -74,4 +74,12 @@ class TalkOverTest {
         assertTrue("$wrong", wrong in 1..2)
         assertFalse((0 until 50).any { t.hears(his[it % 8] * .4f, his.max()) })
     }
+
+    @Test fun `after a noise he never paused for, the user is heard at once`() {
+        val t = TalkOver()
+        t.play(40, .1f)
+        assertEquals(1, t.play(3, .1f, user = .06f))  // footsteps
+        t.again()
+        assertEquals(1, t.play(3, .1f, user = .03f))
+    }
 }

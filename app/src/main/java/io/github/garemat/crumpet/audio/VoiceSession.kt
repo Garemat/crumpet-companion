@@ -61,6 +61,7 @@ object VoiceSession {
     /** The reply being spoken, while it can be paused and talked over. */
     @Volatile
     private var speaking: String? = null
+    val replyId: String get() = speaking ?: ""
     val canTalkOver: Boolean get() = speaking != null && _state.value == VoiceState.Speaking
 
     /** How listening while he talks has been going, for the brain's log: no other way to see it on a real phone. */
@@ -136,7 +137,7 @@ object VoiceSession {
         val t0 = android.os.SystemClock.elapsedRealtime()
         val (base, tok, _) = Prefs(app).config()
         val result = try {
-            ask(app, base, tok, wav, over)
+            ask(app, base, tok, wav, over, sure = true)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -152,12 +153,12 @@ object VoiceSession {
     }
 
     /** Send what was said; if the brain wants the screen for it, send that too. */
-    private suspend fun ask(app: Context, base: String, tok: String, wav: ByteArray, over: String = ""): VoiceResult =
+    private suspend fun ask(app: Context, base: String, tok: String, wav: ByteArray, over: String = "", sure: Boolean = false): VoiceResult =
         withContext(Dispatchers.IO) {
             val screen = ScreenShare.status()
             val refused = screen != ScreenShare.NONE && screen != ScreenShare.AVAILABLE
             val r = Net.voice(base, tok, wav, stream = true, screen = screen,
-                screenDetail = if (refused) ScreenShare.detail() else "", interject = over, ears = ears,
+                screenDetail = if (refused) ScreenShare.detail() else "", interject = over, ears = ears, sure = sure,
                 locked = CrumpetInteractionService.needsUnlocking(app))
             // The brain heard a question about the screen: only now does the screenshot leave.
             r.needScreen?.let { id ->
