@@ -1,6 +1,7 @@
 package io.github.garemat.crumpet.audio
 
 import android.content.Context
+import io.github.garemat.crumpet.assist.CrumpetInteractionService
 import io.github.garemat.crumpet.assist.ScreenShare
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
@@ -26,6 +27,7 @@ enum class VoiceState { Idle, Recording, Thinking, Speaking }
  *  started in one place finishes cleanly wherever the user ends up. App-scoped on
  *  purpose: a voice turn must survive the activity that started it. */
 object VoiceSession {
+    private const val UNLOCK_WAIT_MS = 45_000L  // the brain keeps the question for a minute
     private val recorder = VoiceRecorder()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -132,7 +134,7 @@ object VoiceSession {
         val t0 = android.os.SystemClock.elapsedRealtime()
         val (base, tok, _) = Prefs(app).config()
         val result = try {
-            ask(base, tok, wav, over)
+            ask(app, base, tok, wav, over)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -148,12 +150,13 @@ object VoiceSession {
     }
 
     /** Send what was said; if the brain wants the screen for it, send that too. */
-    private suspend fun ask(base: String, tok: String, wav: ByteArray, over: String = ""): VoiceResult =
+    private suspend fun ask(app: Context, base: String, tok: String, wav: ByteArray, over: String = ""): VoiceResult =
         withContext(Dispatchers.IO) {
             val screen = ScreenShare.status()
             val refused = screen != ScreenShare.NONE && screen != ScreenShare.AVAILABLE
             val r = Net.voice(base, tok, wav, stream = true, screen = screen,
-                screenDetail = if (refused) ScreenShare.detail() else "", interject = over, ears = ears)
+                screenDetail = if (refused) ScreenShare.detail() else "", interject = over, ears = ears,
+                locked = CrumpetInteractionService.needsUnlocking(app))
             // The brain heard a question about the screen: only now does the screenshot leave.
             r.needScreen?.let { id ->
                 Net.voiceScreen(base, tok, id, ScreenShare.jpeg() ?: error("the screenshot is gone"))
@@ -167,7 +170,7 @@ object VoiceSession {
         // flagged. `adb logcat -s VoiceTiming` shows the whole chain across both halves.
         val t0 = android.os.SystemClock.elapsedRealtime()
         val result = runCatching {
-            ask(base, tok, wav)
+            ask(app, base, tok, wav)
         }.getOrElse { e ->
             // A deliberate interrupt() — die quietly, never surface a note for it.
             // (runCatching swallows CancellationException; rethrowing keeps the
@@ -199,6 +202,7 @@ object VoiceSession {
             streamedReply(app, base, tok, result.ttsId, t0)
             return
         }
+        result.needUnlock?.let { return onceUnlocked(app, base, tok, result, it, t0) }
         val tts = result.ttsId?.let { id ->
             withContext(Dispatchers.IO) {
                 runCatching { Net.fetchTts(base, tok, id) }
@@ -229,6 +233,35 @@ object VoiceSession {
                 _state.value = VoiceState.Idle
             }
         }
+    }
+
+    /** He has asked for the phone to be unlocked: say so, and answer as soon as it is. */
+    private suspend fun onceUnlocked(app: Context, base: String, tok: String, asked: VoiceResult, id: String, t0: Long) {
+        _note.value = "Unlock your phone to continue"
+        val tts = asked.ttsId?.let {
+            try { withContext(Dispatchers.IO) { Net.fetchTts(base, tok, it) } }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        }
+        if (tts != null) {
+            _state.value = VoiceState.Speaking
+            TtsPlayer.play(app, tts) {}
+            var left = wavDurationMs(tts) + 300
+            while (left > 0 && CrumpetInteractionService.needsUnlocking(app)) { delay(100); left -= 100 }
+        }
+        _state.value = VoiceState.Thinking
+        var left = UNLOCK_WAIT_MS
+        while (left > 0 && CrumpetInteractionService.needsUnlocking(app)) { delay(200); left -= 200 }
+        TtsPlayer.stop()
+        _note.value = null
+        val answer = if (left <= 0) null else try {
+            Net.voiceUnlocked(base, tok, id)
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        if (answer == null || !answer.ok) {
+            _endConversation = true
+            _state.value = VoiceState.Idle
+            return
+        }
+        answer(app, base, tok, answer, t0)
     }
 
     /** A sentence-streamed reply (brain answered `stream: true`): the turn is still

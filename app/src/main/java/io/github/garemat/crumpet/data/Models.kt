@@ -56,6 +56,8 @@ data class VoiceResult(
     // The brain's shared conversation policy said the user closed the chat ("no follow up").
     // The hands-free loop stands down instead of waiting out the follow-up window.
     // The question was about the screen: post the screenshot to /voice/screen/<this> to continue.
+    /** Not clearly the user's voice, and the phone is locked: once it isn't, post to /voice/unlocked/<this> for the answer. */
+    @SerialName("need_unlock") val needUnlock: String? = null,
     @SerialName("need_screen") val needScreen: String? = null,
     @SerialName("end_conversation") val endConversation: Boolean = false,
 )
