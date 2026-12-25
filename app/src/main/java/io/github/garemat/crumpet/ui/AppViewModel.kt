@@ -100,6 +100,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // PTT lives in the app-scoped VoiceSession (the face activity's PiP action shares it).
     val voiceState = VoiceSession.state
     val voiceNote = VoiceSession.note
+    val hearing = VoiceSession.hearing
 
     // Proactive pushes shown but not yet marked read (read = user saw them in chat → dismiss elsewhere).
     private val pendingReads = mutableSetOf<Int>()

@@ -174,6 +174,14 @@ def use_it():
             check(sum("Only a drizzle" in text for text, *_ in screen()) == 1, "and it's there once")
         sh("input", "keyevent", "111")
         time.sleep(.5)
+    # Tapping to talk: the words show as they're said, and the tap still decides when it's over.
+    mic = see("Talk to Crumpet", 4)
+    if check(mic, "Chat has a microphone"):
+        tap(mic)
+        check(see("put the kettle on and tell me when it has boiled", 14), "their words show as they say them")
+        shot("hearing")
+        tap(see("Stop and send", 4))
+        check(see("Talk to Crumpet", 8) and not see("put the kettle on and tell", 0), "and go once he's answered")
     shot("chat")
 
     tab("Today")
@@ -246,6 +254,18 @@ def use_it():
     check(see("Talking to him"), "it comes back to Settings")
     check(not see("Finish setting up", 0), "the setup list goes away once it's all allowed")
     shot("settings-done")
+    # Over another app, the same in the little window.
+    sh("input", "keyevent", "3")
+    time.sleep(1)
+    sh("cmd", "voiceinteraction", "show")
+    before = brain().get("pieces", 0)
+    time.sleep(3)
+    # The screen reader can't look inside this window, so: it's up, and the words are being asked for. overlay.png has them.
+    check("VoiceInteractionSession" in sh("dumpsys", "window", "windows"), "he opens over another app")
+    shot("overlay")
+    check(brain().get("pieces", 0) > before, "and follows what they say there too")
+    sh("input", "keyevent", "4")
+    launch()
     check(scroll_to("Manage places"), "Settings reaches Manage places")
     scroll_to("Open his apps")  # just below
     if not see("is ready", 0):  # it looks when it's opened; with a newer release out the button is "Update"

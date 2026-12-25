@@ -4,6 +4,17 @@ import io.github.garemat.crumpet.data.ChatLine
 
 /** A voice turn in the chat while it's going on: what he heard, then his answer as he says it. */
 object LiveChat {
+    /** [words] still being said, as a last line, until the brain has the whole of it and sends its own. */
+    fun withHearing(lines: List<ChatLine>, words: String): List<ChatLine> =
+        if (words.isBlank() || lines.lastOrNull()?.let { it.live != null && !it.fromCrumpet } == true) lines
+        else lines + ChatLine(false, words, live = HEARING)
+
+    /** The end of what's being said, for somewhere small. */
+    fun tail(words: String, most: Int = 140): String =
+        if (words.length <= most) words else "…" + words.takeLast(most).substringAfter(' ')
+
+    const val HEARING = "hearing"
+
     fun add(lines: List<ChatLine>, id: String, user: String?, reply: String?, source: String?): List<ChatLine> {
         var out = lines
         if (!user.isNullOrBlank()) {

@@ -29,6 +29,7 @@ import io.github.garemat.crumpet.audio.VoiceSession
 import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.push.PresenceService
+import io.github.garemat.crumpet.ui.LiveChat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -120,6 +121,7 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
         val text = TextView(context).apply {
             setTextColor(Color.parseColor("#EAF2EC"))
             textSize = 17f
+            maxWidth = (context.resources.displayMetrics.widthPixels - 120 * dp).toInt()
             // While he's talking: be quiet and listen to me instead.
             setOnClickListener { if (VoiceSession.state.value == VoiceState.Speaking) VoiceSession.interrupt() }
         }
@@ -199,10 +201,11 @@ class CrumpetSession(context: Context) : VoiceInteractionSession(context) {
         watching = scope.launch {
             launch { Ear.problem.collect { if (it != null) { say("I can't use the microphone right now."); closeAfter(3_000) } } }
             launch {
-                combine(Ear.listening, VoiceSession.state) { hearing, state ->
+                combine(Ear.listening, VoiceSession.state, VoiceSession.hearing) { hearing, state, said ->
+                    val words = LiveChat.tail(said)
                     when {
-                        hearing -> "Listening…"  // first: he may be listening while paused mid-answer
-                        state == VoiceState.Thinking -> VoiceSession.note.value ?: "Thinking…"
+                        hearing -> words.ifBlank { "Listening…" }  // first: he may be listening while paused mid-answer
+                        state == VoiceState.Thinking -> VoiceSession.note.value ?: if (words.isBlank()) "Thinking…" else "$words\nThinking…"
                         state == VoiceState.Speaking -> "Tap to interrupt"
                         else -> null
                     }

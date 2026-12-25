@@ -80,7 +80,20 @@ class FaceActivity : ComponentActivity() {
             setBackgroundColor(android.graphics.Color.BLACK)
         }
         web = view
-        setContentView(view)
+        val dp = resources.displayMetrics.density
+        val words = android.widget.TextView(this).apply {  // what they're saying, as he makes it out
+            setTextColor(android.graphics.Color.parseColor("#EAF2EC"))
+            textSize = 20f
+            gravity = android.view.Gravity.CENTER
+            setPadding((32 * dp).toInt(), 0, (32 * dp).toInt(), (48 * dp).toInt())
+        }
+        setContentView(android.widget.FrameLayout(this).apply {
+            addView(view)
+            addView(words, android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
+        })
+        lifecycleScope.launch {
+            VoiceSession.hearing.collect { words.text = if (isInPictureInPictureMode) "" else LiveChat.tail(it) }
+        }
 
         lifecycleScope.launch {
             val (base, token, _) = Prefs(this@FaceActivity).config()

@@ -44,6 +44,13 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
     }
     private val wake = interpreter(context, "oww/hey_crumpet.tflite")
 
+    // Somewhere loud the noise is taken out first. Without it he still listens, as he did before.
+    private val loudness = Loudness()
+    private val noiseOut = runCatching { NoiseOut(context.assets.open("oww/noise_out.onnx").use { it.readBytes() }) }
+        .onFailure { android.util.Log.w("WakeWord", "no noise remover", it) }.getOrNull()
+    private var cleaning = false
+    private val sound = FloatArray(CHUNK_SAMPLES)
+
     // Rolling windows, zero-primed like the shell's autofill.
     private val audioWindow = FloatArray(MEL_WINDOW)
     private val melWindow = Array(EMB_FRAMES) { FloatArray(NUM_MELS) }
@@ -63,6 +70,8 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
     /** Feed one 1280-sample chunk; true = "hey crumpet" heard. */
     fun accept(chunk: ShortArray): Boolean {
         require(chunk.size == CHUNK_SAMPLES) { "feed ${CHUNK_SAMPLES}-sample chunks" }
+        for (i in 0 until CHUNK_SAMPLES) sound[i] = chunk[i] / 32768f
+        takeNoiseOut()
         if (deafFor > 0) {
             deafFor--
             return false
@@ -71,7 +80,7 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
         // Slide the audio window and mel-ify the newest 80 ms (with its look-back).
         System.arraycopy(audioWindow, CHUNK_SAMPLES, audioWindow, 0, MEL_WINDOW - CHUNK_SAMPLES)
         for (i in 0 until CHUNK_SAMPLES) {
-            audioWindow[MEL_WINDOW - CHUNK_SAMPLES + i] = chunk[i].toFloat()
+            audioWindow[MEL_WINDOW - CHUNK_SAMPLES + i] = (sound[i] * 32768f).coerceIn(-32768f, 32767f)
         }
         System.arraycopy(audioWindow, 0, melIn[0], 0, MEL_WINDOW)
         melspec.run(melIn, melOut)
@@ -112,6 +121,17 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
         return false
     }
 
+    private fun takeNoiseOut() {
+        val remover = noiseOut ?: return
+        val loud = loudness.hear(sound)
+        if (loud != cleaning) {
+            cleaning = loud
+            remover.reset()
+            android.util.Log.d("VoiceTiming", if (loud) "loud here: taking the noise out" else "quiet again")
+        }
+        if (loud) remover.clean(sound)
+    }
+
     /** Forget everything heard so far (post-detection, or after the mic was away). */
     fun reset() {
         audioWindow.fill(0f)
@@ -126,6 +146,7 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
         melspec.close()
         embedding.close()
         wake.close()
+        noiseOut?.close()
     }
 
     private fun interpreter(context: Context, asset: String): Interpreter {

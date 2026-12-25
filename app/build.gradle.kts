@@ -121,6 +121,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.coil.compose)
     implementation(libs.tensorflow.lite)
+    implementation(libs.onnxruntime.android)      // the noise remover for the wake word
+    testImplementation(libs.onnxruntime.jvm)      // the same thing for the tests, which run on a PC
 
     // Spotify App Remote (wake_spotify action) — vendored AAR; Spotify doesn't publish
     // it to Maven (github.com/spotify/android-sdk releases). Gson is its wire dep.

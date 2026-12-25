@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.data.ChatLine
 import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.ui.AppViewModel
+import io.github.garemat.crumpet.ui.LiveChat
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
 import io.github.garemat.crumpet.ui.inlineMarkdown
 import io.github.garemat.crumpet.ui.theme.Surface
@@ -62,7 +64,9 @@ import io.github.garemat.crumpet.ui.theme.OnBright
 
 @Composable
 fun ChatScreen(vm: AppViewModel) {
-    val chat by vm.chat.collectAsStateWithLifecycle()
+    val lines by vm.chat.collectAsStateWithLifecycle()
+    val hearing by vm.hearing.collectAsStateWithLifecycle()
+    val chat = LiveChat.withHearing(lines, hearing)  // their words as they say them
     val thinking by vm.thinking.collectAsStateWithLifecycle()
     val activity by vm.activity.collectAsStateWithLifecycle()
     val connected by vm.connected.collectAsStateWithLifecycle()
@@ -91,8 +95,8 @@ fun ChatScreen(vm: AppViewModel) {
         }
     }
 
-    // His answer grows as he says it: keep the end of it in view.
-    val growing = chat.lastOrNull()?.takeIf { it.live != null && it.fromCrumpet }?.text?.length
+    // An answer grows as he says it, and so do their words: keep the end in view.
+    val growing = chat.lastOrNull()?.takeIf { it.live != null && (it.fromCrumpet || it.live == LiveChat.HEARING) }?.text?.length
     LaunchedEffect(growing) {
         if (growing != null && didInitialScroll) listState.scrollToItem(chat.size - 1, 100_000)
     }
@@ -280,6 +284,7 @@ private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}) {
         val quiet = if (line.fromCrumpet) Muted else OnBright
         Box(
             Modifier
+                .alpha(if (line.live == LiveChat.HEARING) .7f else 1f)
                 .widthIn(max = 300.dp)
                 .clip(
                     RoundedCornerShape(
