@@ -90,8 +90,12 @@ jobs:
           TEST_KEYSTORE: ${{ secrets.TEST_KEYSTORE }}
         if: env.TEST_KEYSTORE != ''
         run: |
+          export ANDROID_USER_HOME=~/.android  # else Gradle looks in XDG_CONFIG_HOME here, finds nothing and makes up a key
           mkdir -p ~/.android && echo "$TEST_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
           ./gradlew :app:assembleDebug
+          want=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep 'SHA256:' | head -1 | sed 's/.*SHA256://' | tr -d ': ' | tr A-F a-f)
+          got=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep 'SHA-256' | head -1 | sed 's/.*: *//')
+          test -n "$want" && test "$want" = "$got" || { echo "the test app is signed with the wrong key"; exit 1; }
           cp app/build/outputs/apk/debug/app-debug.apk app-test.apk
 
       - run: cp app/build/outputs/apk/release/app-release.apk .
