@@ -71,13 +71,26 @@ async def chat(request):
 
 
 async def do(request):
-    """Have the phone do something, and say whether it says it did."""
+    """Have the phone do something, and say whether it says it did (null: it never said)."""
     n = f"d{len(answers)}"
     answers[n] = asyncio.get_running_loop().create_future()
     q = request.query
     for ws in phones:
         if not ws.closed:
             await ws.send_json(dict(type="action", id=n, verb=q["verb"], query=q.get("query", ""), control=q.get("control", "")))
+    try:
+        return web.json_response(await asyncio.wait_for(answers[n], 9))
+    except asyncio.TimeoutError:
+        return web.json_response(None)  # it didn't say
+
+
+async def contacts(request):
+    """Whose number goes with a name."""
+    n = f"c{len(answers)}"
+    answers[n] = asyncio.get_running_loop().create_future()
+    for ws in phones:
+        if not ws.closed:
+            await ws.send_json(dict(type="action", id=n, verb="contacts", query=request.query["name"]))
     return web.json_response(await asyncio.wait_for(answers[n], 6))
 
 
@@ -211,6 +224,7 @@ def app():
     a.router.add_post("/voice/ear/{id}", ear)
     a.router.add_post("/voice", voice)
     a.router.add_get("/messages", messages)
+    a.router.add_get("/contacts", contacts)
     a.router.add_get("/do", do)
     a.router.add_post("/notifications/{id}", answer)
     a.router.add_get("/seen", lambda _: web.json_response(seen))
