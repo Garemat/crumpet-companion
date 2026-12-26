@@ -123,7 +123,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { Net.frames.collect(::handleFrame) }
-        viewModelScope.launch { Net.sent.collect(::markDelivered) }
         viewModelScope.launch {
             // If the WS drops mid-task we may miss the clear frame; the brain replays the LIVE
             // banner on reconnect but never re-sends a clear — so drop it ourselves on disconnect.
@@ -160,11 +159,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _chat.update(transform)
         val snapshot = _chat.value
         viewModelScope.launch { prefs.setChatCache(snapshot) }
-    }
-
-    /** An outbox entry was written to the live socket — clear its bubble's pending mark. */
-    private fun markDelivered(id: Long) {
-        updateChat { lines -> lines.map { if (it.id == id) it.copy(pending = false) else it } }
     }
 
     /** On opening: only looks. */
@@ -435,6 +429,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+            "received" -> f.sentId?.let { id -> updateChat { Outgoing.received(it, id, f.text, f.again) } }
             "state" -> _thinking.value = f.value == "thinking"
             "activity" -> _activity.value = f.text?.takeIf { it.isNotBlank() }  // null/blank clears
             "live" -> f.liveId?.let { id -> updateChat { lines -> LiveChat.add(lines, id, f.user, f.reply, f.source) } }
@@ -478,9 +473,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 while (fi < files.size) merged += files[fi++].toChatLine()
                 // Server history is the truth, but it can't know about messages still queued in
                 // the outbox — keep those visible (pending) at the tail instead of dropping them.
-                val stillQueued = prefs.outbox().map { it.id }.toSet()
-                val queuedLines = _chat.value.filter { it.pending && it.id in stillQueued }
-                updateChat { merged + queuedLines }
+                val queued = prefs.outbox()
+                updateChat { shown -> Outgoing.afterHistory(merged, shown, queued) }
             }
         }
     }
