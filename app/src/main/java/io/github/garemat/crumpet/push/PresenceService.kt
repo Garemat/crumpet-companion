@@ -49,11 +49,13 @@ class PresenceService : Service() {
         override fun onAvailable(network: Network) { Net.retryNow() }
     }
     private var callbackRegistered = false
+    private val screen by lazy { ScreenWatch(applicationContext).also { it.start() } }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureChannels(this)
+        screen  // watching from now on, connected or not
         ServiceCompat.startForeground(
             this, ONGOING_ID, ongoingNotification(),
             if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
@@ -82,6 +84,7 @@ class PresenceService : Service() {
                         CalendarSyncWorker.kick(applicationContext)
                         // Presence events queued while the tunnel was down drain now too.
                         PresenceWorker.kick(applicationContext)
+                        screen.tell()
                     }
                     wasConnected = now
                 }
@@ -158,6 +161,7 @@ class PresenceService : Service() {
             }
             callbackRegistered = false
         }
+        screen.stop()
         scope.cancel()
         super.onDestroy()
     }

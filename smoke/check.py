@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -148,6 +149,65 @@ def install(apk):
         sys.exit(f"FAIL couldn't install {apk}: {said[-400:]}")
 
 
+def do(verb, **what):
+    return brain("/do?" + urllib.parse.urlencode(dict(verb=verb, **what)))
+
+
+def ringing():
+    return "alarm.RingService" in sh("dumpsys", "activity", "services", PACKAGE)
+
+
+def wait_for(what, seconds):
+    end = time.monotonic() + seconds
+    while not (ok := what()) and time.monotonic() < end:
+        time.sleep(.5)
+    return ok
+
+
+def alarms():
+    """One he set shows and can be turned off; one that's due wakes the phone, snoozes, comes back and stops."""
+    def at(seconds):
+        return int(sh("date", "+%s")) * 1000 + seconds * 1000
+    later = dict(key="7-later", at=at(8 * 3600), label="Dentist", why="Dentist at 09:00, 20 minutes' drive", tell=True)
+    check(do("alarms", query=json.dumps([later])), "the phone takes the alarms")
+    check("Alarm set for" in sh("dumpsys", "notification", "--noredact"), "one he set late at night is mentioned quietly")
+    tab("Today")
+    if check(scroll_to("20 minutes' drive"), "Today shows it, and why"):
+        shot("alarm")
+        tap(see("Dentist alarm"))
+        check(wait_for(lambda: brain().get("alarm"), 4) and brain()["alarm"][-1] == dict(type="alarm", key="7-later", on=False), "it can be turned off there")
+        check(do("alarms", query=json.dumps([later])) and wait_for(lambda: brain()["phone"][-1]["next"] == 0, 4), "and stays off when the list comes again")
+    sh("cmd", "media_session", "volume", "--stream", "4", "--set", "1")
+    do("alarms", query=json.dumps([dict(key="8-now", at=at(9), label="Up you get", why="Gym at 05:30")]))
+    sh("input", "keyevent", "223")  # asleep
+    if not check(wait_for(ringing, 20), "an alarm goes off with the screen off"):
+        return
+    check(see("Up you get", 6), "it fills the screen")
+    shot("ringing")
+    check(re.search(r"usage=USAGE_ALARM.*state:started|state:started.*usage=USAGE_ALARM", sh("dumpsys", "audio")), "it makes a noise")
+    volume = re.search(r"STREAM_ALARM:.*?streamVolume:(\d+)", sh("dumpsys", "audio"), re.S)
+    check(volume and int(volume[1]) >= 3, "even with the alarm volume turned down")
+    tap(see("Snooze"))
+    check(wait_for(lambda: not ringing(), 4), "Snooze quietens it")
+    check(wait_for(lambda: brain()["phone"][-1]["next"] > at(400), 4), "and it's coming back")
+    sh("input", "keyevent", "223")
+    do("alarms", query=json.dumps([dict(key="9-timer", at=at(5), label="Rice", timer=True)]))
+    if check(wait_for(ringing, 15) and see("Rice", 6), "a timer goes off"):
+        check(not see("Snooze", 0), "with nothing to snooze")
+        tap(see("Stop"))
+        check(wait_for(lambda: not ringing(), 4), "Stop stops it")
+    do("alarms", query="[]")
+    check(do("volume", control="media", query="50") and do("open_app", query="no such app") is False, "he can turn it up, and says when he couldn't")
+    check(brain().get("phone"), "it says when it's picked up and put down")
+    sh("input", "keyevent", "224")
+    sh("wm", "dismiss-keyguard")
+    launch()
+    tab("Today")
+    if check(scroll_to("Up you get, snoozed"), "Today shows the snoozed one"):
+        tap(see("Up you get alarm"))
+        check(wait_for(lambda: brain()["phone"][-1]["next"] == 0, 4), "and it can be turned off")
+
+
 def use_it():
     check(not see("isn't responding", 0), "it isn't frozen")
     first = process()
@@ -208,8 +268,10 @@ def use_it():
         time.sleep(1)
         check(brain()["discord"] is False, "the Discord switch works")
 
+    alarms()
+
     tab("Today")
-    tap(see("steps"))
+    tap(scroll_to("steps"))
     check(see("Nutrition"), "tapping the health figures opens Health")
     shot("health")
 
@@ -292,6 +354,8 @@ def use_it():
     check(see("Talking to him"), "it comes back to Settings")
     check(not see("Finish setting up", 0), "the setup list goes away once it's all allowed")
     shot("settings-done")
+    check(do("quiet", control="on") and sh("settings", "get", "global", "zen_mode").strip() != "0", "he can turn on Do Not Disturb")
+    check(do("quiet", control="off") and sh("settings", "get", "global", "zen_mode").strip() == "0", "and off")
     # A message he's asked about after it was read, and what must never be kept. (Android won't post one for root.)
     def post(tag, who, text):
         sh(f"su shell cmd notification post -S messaging --conversation 'Banjo Club' --message '{who}:{text}' {tag} x")

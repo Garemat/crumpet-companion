@@ -55,6 +55,10 @@ async def chat(request):
         dict(role=r, text=t, source="app", ts=day(0, "T08:00:00")) for r, t in HISTORY]))
     async for msg in ws:
         frame = json.loads(msg.data)
+        if frame["type"] in ("phone", "alarm"):
+            seen.setdefault(frame["type"], []).append(frame)
+        if frame["type"] == "action_ack" and frame["id"] in answers:
+            answers[frame["id"]].set_result(frame["ok"])
         if frame.get("text"):
             seen["messages"].append(frame["text"])
             await ws.send_json(dict(type="reply", text="Heard you: " + frame["text"]))
@@ -64,6 +68,17 @@ async def chat(request):
                 await asyncio.sleep(9)
                 await ws.send_json(dict(type="exchange", id="t1", source="app-voice", user="is it raining", reply="Only a drizzle. Take a coat."))
     return ws
+
+
+async def do(request):
+    """Have the phone do something, and say whether it says it did."""
+    n = f"d{len(answers)}"
+    answers[n] = asyncio.get_running_loop().create_future()
+    q = request.query
+    for ws in phones:
+        if not ws.closed:
+            await ws.send_json(dict(type="action", id=n, verb=q["verb"], query=q.get("query", ""), control=q.get("control", "")))
+    return web.json_response(await asyncio.wait_for(answers[n], 6))
 
 
 async def calendar(_):
@@ -196,6 +211,7 @@ def app():
     a.router.add_post("/voice/ear/{id}", ear)
     a.router.add_post("/voice", voice)
     a.router.add_get("/messages", messages)
+    a.router.add_get("/do", do)
     a.router.add_post("/notifications/{id}", answer)
     a.router.add_get("/seen", lambda _: web.json_response(seen))
     a.router.add_route("*", "/{rest:.*}", everything_else)

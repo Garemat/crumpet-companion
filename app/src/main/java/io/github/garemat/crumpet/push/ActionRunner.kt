@@ -1,15 +1,25 @@
 package io.github.garemat.crumpet.push
 
 import android.app.ActivityManager
+import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Process
 import android.view.KeyEvent
 import io.github.garemat.crumpet.assist.CrumpetSession
+import io.github.garemat.crumpet.alarm.AlarmNotes
+import io.github.garemat.crumpet.alarm.AlarmStore
 import io.github.garemat.crumpet.data.InFrame
+import io.github.garemat.crumpet.net.Net
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** The device-action verb table — the AUTHORITATIVE allowlist (car-mode.md threat model).
  *  The brain only ever sends a verb + plain strings; every URI/intent is built HERE, and
@@ -26,6 +36,11 @@ object ActionRunner {
         // Zero-payload by design: binds Spotify's App Remote service so its process wakes
         // and registers as a Connect device, then disconnects. No data, no UI, no launch.
         "wake_spotify" -> SpotifyWake.wake(context)
+        "alarms" -> alarms(context, frame.query.orEmpty())
+        "volume" -> volume(context, frame.control.orEmpty(), frame.query?.toIntOrNull())
+        "torch" -> onOff(frame.control)?.let { torch(context, it) } ?: false
+        "quiet" -> onOff(frame.control)?.let { quiet(context, it) } ?: false
+        "open_app" -> openApp(context, frame.query.orEmpty())
         else -> false  // not in the table — refused, acked ok=false
     }
 
@@ -64,6 +79,57 @@ object ActionRunner {
         return true
     }
 
+    /** The brain's whole list of alarms. The phone keeps it and rings by itself. */
+    private suspend fun alarms(ctx: Context, list: String): Boolean = withContext(Dispatchers.IO) {
+        val merge = AlarmStore.replace(ctx, list)
+        merge.unheard.forEach { Net.alarm(it.key, on = false) }
+        merge.fresh.filter { it.tell }.forEach { AlarmNotes.heSet(ctx, it) }
+        true
+    }
+
+    private fun onOff(control: String?): Boolean? = when (control) { "on" -> true; "off" -> false; else -> null }
+
+    private fun volume(ctx: Context, which: String, percent: Int?): Boolean {
+        val stream = when (which) {
+            "media" -> AudioManager.STREAM_MUSIC
+            "ring" -> AudioManager.STREAM_RING
+            "alarm" -> AudioManager.STREAM_ALARM
+            else -> return false
+        }
+        val am = ctx.getSystemService(AudioManager::class.java)
+        val level = (am.getStreamMaxVolume(stream) * (percent ?: return false).coerceIn(0, 100) / 100f).roundToInt()
+        am.setStreamVolume(stream, level, 0)  // refused during Do Not Disturb: that's a "couldn't", from the caller
+        return true
+    }
+
+    private fun torch(ctx: Context, on: Boolean): Boolean {
+        val cameras = ctx.getSystemService(CameraManager::class.java)
+        val light = cameras.cameraIdList.firstOrNull {
+            cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: return false
+        cameras.setTorchMode(light, on)
+        return true
+    }
+
+    /** Do Not Disturb, by the user's own exceptions. Alarms get through it. */
+    private fun quiet(ctx: Context, on: Boolean): Boolean {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (!nm.isNotificationPolicyAccessGranted) return false
+        nm.setInterruptionFilter(if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL)
+        return true
+    }
+
+    /** An app by the name under its icon: just opened, with nothing passed to it. */
+    private fun openApp(ctx: Context, name: String): Boolean {
+        if (!appVisible(ctx) || ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return false
+        val pm = ctx.packageManager
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .associate { it.loadLabel(pm).toString() to it.activityInfo.packageName }
+        val launch = closest(name, apps.keys)?.let { pm.getLaunchIntentForPackage(apps.getValue(it)) } ?: return false
+        ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
     private fun appVisible(ctx: Context): Boolean {
         if (CrumpetSession.showing) return true  // the assistant overlay counts, over any app
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -71,5 +137,18 @@ object ActionRunner {
             it.pid == Process.myPid() &&
                 it.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
         } == true
+    }
+}
+
+/** The app they mean: its name as said, or the shortest that starts with it, or has it as a word. */
+internal fun closest(said: String, names: Collection<String>): String? {
+    fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() || it == ' ' }.trim()
+    val want = plain(said).removePrefix("the ").removeSuffix(" app").trim()
+    if (want.isEmpty()) return null
+    val joined = want.replace(" ", "")
+    return names.sortedBy { it.length }.let { all ->
+        all.firstOrNull { plain(it).replace(" ", "") == joined }
+            ?: all.firstOrNull { plain(it).replace(" ", "").startsWith(joined) }
+            ?: all.firstOrNull { " $want " in " ${plain(it)} " }
     }
 }
