@@ -120,6 +120,9 @@ object Net {
     suspend fun postContacts(base: String, token: String, id: String, answer: io.github.garemat.crumpet.push.ContactsAnswer) =
         postAnswer(base, token, id, answer)
 
+    suspend fun postChats(base: String, token: String, id: String, answer: io.github.garemat.crumpet.notify.ChatsAnswer) =
+        postAnswer(base, token, id, answer)
+
     private suspend inline fun <reified T> postAnswer(base: String, token: String, id: String, answer: T) {
         client.post("$base/notifications/$id") {
             header("X-Crumpet-Token", token)

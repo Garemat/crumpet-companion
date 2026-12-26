@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Crumpet-companion"
 include(":app")
+include(":chatapp")  // a pretend chat app, for the release check

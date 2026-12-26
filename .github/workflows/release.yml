@@ -98,6 +98,15 @@ jobs:
           test -n "$want" && test "$want" = "$got" || { echo "the test app is signed with the wrong key"; exit 1; }
           cp app/build/outputs/apk/debug/app-debug.apk app-test.apk
 
+      # On its own, so it never ends up in the release.
+      - name: Build the pretend chat app for the check
+        run: ./gradlew :chatapp:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chatapp
+          path: chatapp/build/outputs/apk/debug/chatapp-debug.apk
+          retention-days: 7
+
       - run: cp app/build/outputs/apk/release/app-release.apk .
       - uses: actions/upload-artifact@v4
         with:
@@ -119,6 +128,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: chatapp
+          path: chatapp/build/outputs/apk/debug
       - name: Fetch the version the phone has now
         env:
           GH_TOKEN: ${{ github.token }}

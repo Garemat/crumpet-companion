@@ -29,13 +29,29 @@ data class ContactNumber(val name: String, val number: String, val kind: String)
 
 /** [key]: one attempt at one text. The same one is never sent twice. */
 @Serializable
-private data class Outgoing(val key: String, val to: String, val words: String)
+data class Outgoing(val key: String, val to: String, val words: String) {
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+        private const val KEYS = "sent"
+
+        fun read(what: String): Outgoing? =
+            runCatching { json.decodeFromString<Outgoing>(what) }.getOrNull()?.takeIf { it.to.isNotBlank() && it.words.isNotBlank() }
+
+        /** Written down before it's sent, so a repeat can't go even if the app dies in between. */
+        @Synchronized
+        fun firstTime(context: Context, key: String): Boolean {
+            val saved = context.getSharedPreferences("texts", Context.MODE_PRIVATE)
+            val before = saved.getString(KEYS, "").orEmpty().split(",").filter { it.isNotEmpty() }
+            if (key in before) return false
+            return saved.edit().putString(KEYS, (before + key).takeLast(200).joinToString(",")).commit()
+        }
+    }
+}
 
 /** Texts from the user's own number. The brain only asks for one once they've said yes to those very words (brain: core/texts.py). */
 object Texts {
     val PERMISSIONS = arrayOf(Manifest.permission.SEND_SMS, Manifest.permission.READ_CONTACTS)
     private const val TIMEOUT_MS = 30_000L
-    private val json = Json { ignoreUnknownKeys = true }
 
     fun possible(context: Context) = context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
 
@@ -62,10 +78,10 @@ object Texts {
 
     /** True once the network has taken it, false if it hasn't gone, null when there's no telling. */
     suspend fun send(context: Context, what: String): Boolean? {
-        val text = runCatching { json.decodeFromString<Outgoing>(what) }.getOrNull() ?: return false
-        if (text.to.isBlank() || text.words.isBlank() || !possible(context) || !allowed(context)) return false
+        val text = Outgoing.read(what) ?: return false
+        if (!possible(context) || !allowed(context)) return false
         val sms = manager(context) ?: return false
-        if (!firstTime(context, text.key)) return null
+        if (!Outgoing.firstTime(context, text.key)) return null
 
         val parts = sms.divideMessage(text.words)
         val results = parts.map { CompletableDeferred<Boolean>() }
@@ -106,15 +122,5 @@ object Texts {
         if (Build.VERSION.SDK_INT >= 31) context.getSystemService(SmsManager::class.java)
         else @Suppress("DEPRECATION") SmsManager.getDefault()
 
-    /** Written down before it's sent, so a repeat can't go even if the app dies in between. */
-    @Synchronized
-    private fun firstTime(context: Context, key: String): Boolean {
-        val saved = context.getSharedPreferences("texts", Context.MODE_PRIVATE)
-        val before = saved.getString(KEYS, "").orEmpty().split(",").filter { it.isNotEmpty() }
-        if (key in before) return false
-        return saved.edit().putString(KEYS, (before + key).takeLast(200).joinToString(",")).commit()
-    }
-
     private const val PART = "part"
-    private const val KEYS = "sent"
 }

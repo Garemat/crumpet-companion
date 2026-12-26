@@ -227,6 +227,31 @@ def texts():
     check(do("text", query="junk") is False, "and nonsense isn't sent")
 
 
+def replies():
+    """A chat app he has never heard of: its message is answered through its own reply box, once, and after its notification has gone too."""
+    apk = HERE.parent / "chatapp/build/outputs/apk/debug/chatapp-debug.apk"
+    if not check(apk.exists(), "the pretend chat app is built (./gradlew :chatapp:assembleDebug)"):
+        return
+    adb("install", "-r", "-g", str(apk))
+    def write(who, text):
+        sh("am", "broadcast", "-n", "io.github.garemat.pretendchat/.Chat", "-a", "write", "--es", "who", who, "--es", "text", f"'{text}'")
+    def heard():
+        return re.findall(r"PretendChat: (.*)", sh("logcat", "-d", "-s", "PretendChat:I"))
+    chats = lambda: [c for c in brain("/contacts?verb=chats")["items"] if c["app"] == "Pretend Chat"]
+    write("Sam", "Are you about on Friday?")
+    if not check(wait_for(chats, 8) and [(c["title"], c["group"]) for c in chats()] == [("Sam", False)], "a chat that has written can be answered"):
+        return
+    to = chats()[0]["chat"]
+    check(do("reply", query=json.dumps(dict(key="1-0", to=to, words="Friday works"))) is True, "a reply is taken by the app")
+    check(wait_for(lambda: heard() == ["Sam|Friday works"], 5), "and it's the right words in the right chat")
+    check(do("reply", query=json.dumps(dict(key="1-0", to=to, words="Friday works"))) is None and len(heard()) == 1, "the same one never goes twice")
+    sh("am", "broadcast", "-n", "io.github.garemat.pretendchat/.Chat", "-a", "clear")
+    time.sleep(1)
+    check(do("reply", query=json.dumps(dict(key="2-0", to=to, words="See you"))) is True and wait_for(lambda: heard()[-1:] == ["Sam|See you"], 5),
+          "it still can be once the notification has gone")
+    check(do("reply", query=json.dumps(dict(key="3-0", to="nowhere", words="Hi"))) is False, "a chat it doesn't know is refused")
+
+
 def use_it():
     check(not see("isn't responding", 0), "it isn't frozen")
     first = process()
@@ -391,6 +416,7 @@ def use_it():
     kept = brain("/messages").get("items", [])
     if check(any("Practice Friday" in m["text"] and m["title"] == "Banjo Club" for m in kept), "a message is kept once its notification has gone"):
         check(not any("482913" in m["text"] for m in kept), "a login code isn't")
+    replies()
     launch()
     if check(scroll_to("Delete the messages he's kept"), "Settings can delete what's kept"):
         tap(see("Delete the messages he's kept"))
