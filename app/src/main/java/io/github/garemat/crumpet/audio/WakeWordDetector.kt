@@ -49,6 +49,10 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
     private val noiseOut = runCatching { NoiseOut(context.assets.open("oww/noise_out.onnx").use { it.readBytes() }) }
         .onFailure { android.util.Log.w("WakeWord", "no noise remover", it) }.getOrNull()
     private var cleaning = false
+
+    /** How sure it was the last time it went off, and whether the noise was being taken out then. */
+    var score = 0f; private set
+    val loud get() = cleaning
     private val sound = FloatArray(CHUNK_SAMPLES)
 
     // Rolling windows, zero-primed like the shell's autofill.
@@ -114,6 +118,7 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
         }
         wake.run(wakeIn, wakeOut)
         if (wakeOut[0][0] >= threshold) {
+            score = wakeOut[0][0]
             reset()
             deafFor = REFRACTORY_CHUNKS
             return true

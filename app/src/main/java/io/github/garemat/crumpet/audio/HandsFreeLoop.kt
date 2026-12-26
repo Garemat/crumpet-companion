@@ -44,6 +44,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
 
     private var thread: Thread? = null
     private val talkOver = TalkOver()
+    private val clip = WakeClip()
     private var notThem = false  // the last capture was given up: a show, or someone else
     @Volatile private var running = false
 
@@ -148,14 +149,16 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                     Thread.sleep(20)  // brief deaf tail so the reply's last words can't re-wake us
                     continue
                 }
-                if (stale) { reopen(record); stale = false }
+                if (stale) { reopen(record); stale = false; clip.clear() }
                 val n = record.read(chunk, 0, chunk.size)
                 if (n < 0) throw IllegalStateException("microphone read error ($n)")  // -> restart
                 // A live mic always has some noise. Exact silence means a dead stream, or Android
                 // muting us (a call, the mic privacy switch): reopen, and say so if it persists.
                 if ((0 until n).any { chunk[it] != 0.toShort() }) silentReads = 0
                 else if (++silentReads >= DEAD_READS) throw IllegalStateException("the microphone is muted")
+                if (n == chunk.size) clip.add(chunk)
                 val woken = n == chunk.size && detector.accept(chunk)
+                if (woken) clip.send(context, detector.score, detector.loud)
                 if (woken || summoned) {
                     Log.d("VoiceTiming", if (woken) "wake detected" else "summoned")
                     summoned = false
