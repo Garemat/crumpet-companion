@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
+import io.github.garemat.crumpet.ui.components.AlarmsCard
 import io.github.garemat.crumpet.ui.components.UpdateRow
 import io.github.garemat.crumpet.ui.inlineMarkdown
 import io.github.garemat.crumpet.ui.theme.Green
@@ -124,6 +125,8 @@ fun TodayScreen(
                 color = Ink, maxLines = 5, overflow = TextOverflow.Ellipsis,
             )
         }
+
+        AlarmsCard()
 
         Spacer(Modifier.height(28.dp))
         SectionTitle("Next up")

@@ -3,4 +3,8 @@
     <color name="ground">#0D1512</color>
     <color name="green">#5FBF8F</color>
     <color name="icon_ground">#CFE8D6</color>
+    <color name="alarm_ink">#EAF2EC</color>
+    <color name="alarm_muted">#9DB0A5</color>
+    <color name="alarm_button">#24322B</color>
+    <color name="alarm_stop">#C9E265</color>
 </resources>

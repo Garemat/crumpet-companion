@@ -454,6 +454,16 @@ object Net {
         control.trySend("""{"type":"action_ack","id":"$id","ok":$ok}""")
     }
 
+    /** An alarm was turned off, or back on, here (alarm/AlarmStore). */
+    fun alarm(key: String, on: Boolean) {
+        control.trySend("""{"type":"alarm","key":"$key","on":$on}""")
+    }
+
+    /** push/ScreenWatch. Not worth keeping for later: it's told again on connecting. */
+    fun phone(on: Boolean, at: Long, up: Long, next: Long, mine: Boolean) {
+        if (_connected.value) control.trySend("""{"type":"phone","on":$on,"at":$at,"up":$up,"next":$next,"mine":$mine}""")
+    }
+
     // Full-screen/car mode parks the brain's workshop while it holds (car-mode.md). The flag
     // is remembered so a RECONNECT re-asserts it — the brain scopes it to the socket's life,
     // so a drop while the face is up would otherwise silently un-park the workshop.

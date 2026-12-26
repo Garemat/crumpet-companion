@@ -1,6 +1,7 @@
 package io.github.garemat.crumpet.ui.components
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -51,6 +52,7 @@ import kotlinx.coroutines.launch
 /** Something Android has to allow, in the order they're asked for. */
 private enum class Need(val label: String, val why: String) {
     Notify("Notifications", "So his messages reach you."),
+    Alarms("Alarms over the lock screen", "So an alarm fills the screen when it rings."),
     Mic("Microphone", "So he can hear you."),
     Location("Location", "To know when you're home or at the gym. Only the name of the place leaves the phone."),
     LocationAlways("Location all the time", "Pick \"Allow all the time\", so that works with the app closed."),
@@ -64,6 +66,7 @@ private enum class Need(val label: String, val why: String) {
 private suspend fun missing(context: Context, health: HealthRepo): List<Need> = Need.entries.filterNot { need ->
     when (need) {
         Need.Notify -> NotificationManagerCompat.from(context).areNotificationsEnabled()
+        Need.Alarms -> Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
         Need.Mic -> CrumpetInteractionService.hasMic(context)
         Need.Location -> PresenceWorker.hasLocationPermission(context)
         Need.LocationAlways -> PresenceWorker.hasBackgroundPermission(context)
@@ -128,6 +131,7 @@ fun SetupCard(health: HealthRepo, spotifyMsg: String?, onSpotify: () -> Unit, on
             } catch (_: ActivityNotFoundException) {
                 open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
             }
+            need == Need.Alarms && Build.VERSION.SDK_INT >= 34 -> open(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, own = true)
             need == Need.Install -> open(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, own = true)
             need == Need.Spotify -> onSpotify()
             else -> open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, own = true)

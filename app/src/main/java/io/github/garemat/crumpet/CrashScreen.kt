@@ -19,7 +19,8 @@ import java.io.File
 class CrumpetApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        if (processName().endsWith(":crash")) return // the crash screen itself: no loops
+        // The crash screen itself: no loops. And alarms ring before the first unlock, when none of this can be read.
+        if (processName().let { it.endsWith(":crash") || it.endsWith(":alarm") }) return
         val system = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             val shown = runCatching {
