@@ -46,13 +46,16 @@ class VoiceRecorder {
         rec.startRecording()
         record = rec
         worker = Thread {
-            val chunk = ByteArray(4096)
+            val sound = ShortArray(2048)
+            val overflow = Overflow()
             val cap = SAMPLE_RATE * 2 * MAX_SECONDS
             while (record === rec && buffer.size() < cap) {
-                val n = rec.read(chunk, 0, chunk.size)
+                val n = rec.read(sound, 0, sound.size)
                 if (n > 0) {
-                    synchronized(buffer) { buffer.write(chunk, 0, n) }
-                    onSound(chunk.copyOf(n))
+                    overflow.clean(sound, n)
+                    val chunk = ByteArray(n * 2) { (sound[it / 2].toInt() shr (8 * (it % 2))).toByte() }
+                    synchronized(buffer) { buffer.write(chunk) }
+                    onSound(chunk)
                 }
                 else if (n < 0) break
             }

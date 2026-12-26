@@ -45,6 +45,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
     private var thread: Thread? = null
     private val talkOver = TalkOver()
     private val clip = WakeClip()
+    private val overflow = Overflow()  // on everything read from the microphone, whoever is listening
     private var notThem = false  // the last capture was given up: a show, or someone else
     @Volatile private var running = false
 
@@ -156,8 +157,9 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                 // muting us (a call, the mic privacy switch): reopen, and say so if it persists.
                 if ((0 until n).any { chunk[it] != 0.toShort() }) silentReads = 0
                 else if (++silentReads >= DEAD_READS) throw IllegalStateException("the microphone is muted")
-                if (n == chunk.size) clip.add(chunk)
-                val woken = n == chunk.size && detector.accept(chunk)
+                if (n == chunk.size) clip.add(chunk)  // as it was heard, to be able to see what went wrong
+                overflow.clean(chunk, n)
+                val woken = n == chunk.size && detector.accept(chunk, overflow.active)
                 if (woken) clip.send(context, detector.score, detector.loud)
                 if (woken || summoned) {
                     Log.d("VoiceTiming", if (woken) "wake detected" else "summoned")
@@ -232,8 +234,9 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
             while (running && !dismissed && VoiceSession.canTalkOver) {
                 val n = record.read(chunk, 0, chunk.size)
                 if (n < 0) return waitForSilence()
+                overflow.clean(chunk, n)
                 if (n < chunk.size || skip-- > 0) continue
-                if (detector.accept(chunk)) {
+                if (detector.accept(chunk, overflow.active)) {
                     Log.d("VoiceTiming", "called by name while speaking")
                     VoiceSession.interrupt()  // the conversation carries on: he's listening again
                     return true
@@ -337,6 +340,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                 if (!heardSpeech && now - started > speechWaitMs) return null
                 val n = record.read(chunk, 0, chunk.size)
                 if (n <= 0) break
+                overflow.clean(chunk, n)
                 var sum = 0L
                 val piece = ByteArray(n * 2)
                 for (i in 0 until n) {

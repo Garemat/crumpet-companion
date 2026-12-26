@@ -19,6 +19,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.garemat.crumpet.MainActivity
 import io.github.garemat.crumpet.R
+import io.github.garemat.crumpet.audio.Overflow
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
 import kotlinx.coroutines.CancellationException
@@ -88,11 +89,13 @@ class TranscribeService : Service() {
             mic = AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size)
             mic.startRecording()
             FileOutputStream(file, true).use { out ->
-                val chunk = ByteArray(3200)
+                val sound = ShortArray(1600)
+                val overflow = Overflow()
                 while (recording) {
-                    val n = mic.read(chunk, 0, chunk.size)
+                    val n = mic.read(sound, 0, sound.size)
                     if (n < 0) error("microphone read error ($n)")
-                    out.write(chunk, 0, n)
+                    overflow.clean(sound, n)
+                    out.write(ByteArray(n * 2) { (sound[it / 2].toInt() shr (8 * (it % 2))).toByte() })
                 }
             }
         } catch (e: Exception) {
