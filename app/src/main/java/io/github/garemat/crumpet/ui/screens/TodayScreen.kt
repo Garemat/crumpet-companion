@@ -50,7 +50,7 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun TodayScreen(
     vm: AppViewModel, onChat: () -> Unit, onCalendar: () -> Unit, onHealth: () -> Unit, onSettings: () -> Unit,
-    waiting: Int, onInbox: () -> Unit, onTranscripts: () -> Unit,
+    waiting: Int, onInbox: () -> Unit, onTranscripts: () -> Unit, onMemory: () -> Unit,
 ) {
     val snapshot by vm.snapshot.collectAsStateWithLifecycle()
     val agenda by vm.agenda.collectAsStateWithLifecycle()
@@ -156,6 +156,11 @@ fun TodayScreen(
                 Stat(snapshot.protein?.let { "${it}g" }, "protein", Modifier.weight(1f))
             }
         }
+
+        Spacer(Modifier.height(28.dp))
+        SectionTitle("Memory")
+        Spacer(Modifier.height(10.dp))
+        SoftCard(onClick = onMemory) { Text("See what he knows about you, and put it right.", color = Ink) }
 
         Spacer(Modifier.height(28.dp))
         SectionTitle("Transcripts")

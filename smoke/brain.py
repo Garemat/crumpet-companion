@@ -99,6 +99,38 @@ async def transcript_act(request):
     return web.json_response(dict(ok=True))
 
 
+NOTES = [dict(id=1, stamp="n1", text="Grows tomatoes on the balcony.", place="recall", topics=["garden", "food"], day=day(0)),
+         dict(id=2, stamp="n2", text="Can't stand olives.", place="always", topics=["food"], day=day(0)),
+         dict(id=3, stamp="n3", text="Learning the banjo.", place="recall", topics=["music"], day=day(0))]
+TOPICS = [dict(name="food", x=300, y=400, r=60, group=0, parent="Home"), dict(name="garden", x=700, y=500, r=45, group=0, parent="Home"), dict(name="music", x=500, y=1000, r=45)]
+gone = []
+
+
+def memory(said="", **more):
+    has = {t for n in NOTES for t in n["topics"]}
+    return web.json_response(dict(
+        said=said, groups=[dict(name="Home", x=490, y=450, r=300, group=0)], width=1000, height=1300, notes=NOTES, topics=[t for t in TOPICS if t["name"] in has], lines=[dict(a=0, b=1, weight=1), dict(a=0, b=2, weight=1)],  # music is off the screen when food is close up
+        links=[dict(a=1, b=2, why="Both about dinner")] if len(NOTES) == 3 else [],
+        places=[dict(id="always", label="Always knows", about="In every conversation."), dict(id="recall", label="Can recall", about="When it matters.")], **more))
+
+
+async def remember(request):
+    act = await request.json()
+    seen.setdefault("remembered", []).append([request.match_info["id"], act["do"], act["value"]])
+    if act["do"] == "undo":
+        NOTES.append(gone.pop())
+        return memory("It's back.")
+    note = next(n for n in NOTES if str(n["id"]) == request.match_info["id"])
+    if note["stamp"] != act["stamp"]:
+        return web.Response(status=400)
+    if act["do"] == "forget":
+        gone.append(note)
+        NOTES.remove(note)
+        return memory("He won't use that any more.", undo=note["id"])
+    note["place" if act["do"] == "place" else "text"] = act["value"]
+    return memory("Moved." if act["do"] == "place" else "Changed.")
+
+
 async def ear(request):
     """The words so far, a few more each time; it only says they've finished to someone who didn't tap."""
     seen["heard"] = seen.get("heard", 0) + 1 if request.query["at"] != "0" else 1
@@ -130,6 +162,8 @@ def app():
     a.router.add_get("/admin/inbox", lambda _: asyncio.sleep(0, inbox()))
     a.router.add_post("/admin/inbox/{id}", press)
     a.router.add_post("/admin/switch/{id}", flip)
+    a.router.add_get("/admin/memory", lambda _: asyncio.sleep(0, memory()))
+    a.router.add_post("/admin/memory/{id}", remember)
     a.router.add_post("/voice/ear/{id}", ear)
     a.router.add_post("/voice", voice)
     a.router.add_get("/seen", lambda _: web.json_response(seen))

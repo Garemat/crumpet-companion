@@ -234,6 +234,41 @@ def use_it():
         sh("input", "keyevent", "4")
         check(see("Start transcribing"), "back goes to the list")
 
+    # What he knows: a topic on the map, a note put right, one forgotten and brought back.
+    tab("Today")
+    box = scroll_to("See what he knows about you")
+    if check(box, "Today leads to his memory"):
+        tap(box)
+        sheet = see("Map of 3 topics")
+        if check(sheet, "the map is drawn"):
+            shot("memory")
+            scale = min((sheet[2] - sheet[0]) / 1000, (sheet[3] - sheet[1]) / 1300)
+            x = (sheet[0] + sheet[2]) / 2 + (300 - 500) * scale
+            y = (sheet[1] + sheet[3]) / 2 + (400 - 650) * scale
+            tap((int(x), int(y), int(x), int(y)))
+            check(see("Can't stand olives") and not see("banjo", 0), "tapping a bubble shows its notes and no others")
+            shot("memory-topic")
+            sh("input", "keyevent", "4")
+            see("Tap a topic")
+            y = (sheet[1] + sheet[3]) / 2 + (650 - 650) * scale
+            tap(((sheet[0] + sheet[2]) // 2, int(y), (sheet[0] + sheet[2]) // 2, int(y)))  # in the ring, between its bubbles
+            check(see("Grows tomatoes") and see("Can't stand olives") and not see("banjo", 0), "tapping a group shows everything in it")
+            shot("memory-group")
+            tap(see("Can't stand olives"))
+            check(see("Both about dinner"), "a note says what it's linked to, and why")
+            tap(see("Move"))
+            tap(see("When it matters"))
+            check(see("Moved.") and brain()["remembered"][-1] == ["2", "place", "recall"], "a note can be moved")
+            sh("input", "keyevent", "4")
+            check(see("Tap a topic"), "back goes to the whole map")
+        tap(see("List"))
+        tap(see("banjo"))
+        shot("memory-list")
+        tap(see("Forget"))
+        check(see("Undo") and not see("banjo", 0), "a note can be forgotten")
+        tap(see("Undo"))
+        check(see("banjo"), "and brought back")
+
     settings()
     check(see("Connected"), "Settings says it's connected")
     shot("settings")

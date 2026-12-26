@@ -148,6 +148,38 @@ data class InboxSwitch(val id: String, val label: String, val on: Boolean, val a
 @Serializable
 data class InboxPress(@SerialName("do") val action: String, val stamp: String, val words: String)
 
+/** What he knows (brain: core/memory_map.py), laid out by the brain on a [width] by [height] sheet. [undo] = the note just forgotten. */
+@Serializable
+data class MemoryMap(
+    val said: String = "", val undo: Int? = null, val width: Float = 1000f, val height: Float = 1300f,
+    val places: List<MemoryPlace> = emptyList(), val notes: List<MemoryNote> = emptyList(), val links: List<MemoryLink> = emptyList(),
+    val topics: List<MemoryTopic> = emptyList(), val lines: List<MemoryLine> = emptyList(), val groups: List<MemoryTopic> = emptyList(),
+)
+
+@Serializable
+data class MemoryPlace(val id: String, val label: String, val about: String = "")
+
+/** [stamp] goes back with a change, so nothing happens if the note has changed since. */
+@Serializable
+data class MemoryNote(
+    val id: Int, val stamp: String, val text: String, val place: String, val topics: List<String> = emptyList(),
+    val private: Boolean = false, val day: String = "",
+)
+
+@Serializable
+data class MemoryLink(val a: Int, val b: Int, val why: String = "")
+
+/** A topic, or a group of them: a ring with topics or smaller groups inside. [parent] = the group it's in, [group] = its colour. */
+@Serializable
+data class MemoryTopic(val name: String, val x: Float, val y: Float, val r: Float, val group: Int = -1, val parent: String = "")
+
+/** Two topics, by where they are in the list. */
+@Serializable
+data class MemoryLine(val a: Int, val b: Int, val weight: Float = 1f)
+
+@Serializable
+data class MemoryAct(@SerialName("do") val action: String, val stamp: String, val value: String)
+
 @Serializable
 data class HistMsg(val role: String, val text: String, val source: String? = null, val ts: String? = null)
 
