@@ -148,12 +148,18 @@ data class InboxSwitch(val id: String, val label: String, val on: Boolean, val a
 @Serializable
 data class InboxPress(@SerialName("do") val action: String, val stamp: String, val words: String)
 
-/** What he knows (brain: core/memory_map.py), laid out by the brain on a [width] by [height] sheet. [undo] = the note just forgotten. */
+/** What he knows (brain: core/memory_map.py). [undo] = the note just forgotten. */
 @Serializable
 data class MemoryMap(
-    val said: String = "", val undo: Int? = null, val width: Float = 1000f, val height: Float = 1300f,
-    val places: List<MemoryPlace> = emptyList(), val notes: List<MemoryNote> = emptyList(), val links: List<MemoryLink> = emptyList(),
-    val topics: List<MemoryTopic> = emptyList(), val lines: List<MemoryLine> = emptyList(), val groups: List<MemoryTopic> = emptyList(),
+    val said: String = "", val undo: Int? = null, val places: List<MemoryPlace> = emptyList(), val notes: List<MemoryNote> = emptyList(),
+    val links: List<MemoryLink> = emptyList(), val sheets: List<MemorySheet> = emptyList(),
+)
+
+/** One page of the map, laid out by the brain: the top ("" ), or what's inside a group. [up] = the page it was opened from. */
+@Serializable
+data class MemorySheet(
+    val name: String = "", val up: String = "", val width: Float = 1f, val height: Float = 1f,
+    val topics: List<MemoryTopic> = emptyList(), val lines: List<MemoryLine> = emptyList(),
 )
 
 @Serializable
@@ -169,9 +175,12 @@ data class MemoryNote(
 @Serializable
 data class MemoryLink(val a: Int, val b: Int, val why: String = "")
 
-/** A topic, or a group of them: a ring with topics or smaller groups inside. [parent] = the group it's in, [group] = its colour. */
+/** A topic, or a group that [opens] onto its own page. [holds] = every topic in it, or just itself. [group] = its colour. */
 @Serializable
-data class MemoryTopic(val name: String, val x: Float, val y: Float, val r: Float, val group: Int = -1, val parent: String = "")
+data class MemoryTopic(
+    val name: String, val x: Float, val y: Float, val r: Float, val group: Int = -1, val notes: Int = 0,
+    val opens: Boolean = false, val holds: List<String> = emptyList(),
+)
 
 /** Two topics, by where they are in the list. */
 @Serializable

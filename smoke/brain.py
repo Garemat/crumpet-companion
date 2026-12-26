@@ -102,14 +102,23 @@ async def transcript_act(request):
 NOTES = [dict(id=1, stamp="n1", text="Grows tomatoes on the balcony.", place="recall", topics=["garden", "food"], day=day(0)),
          dict(id=2, stamp="n2", text="Can't stand olives.", place="always", topics=["food"], day=day(0)),
          dict(id=3, stamp="n3", text="Learning the banjo.", place="recall", topics=["music"], day=day(0))]
-TOPICS = [dict(name="food", x=300, y=400, r=60, group=0, parent="Home"), dict(name="garden", x=700, y=500, r=45, group=0, parent="Home"), dict(name="music", x=500, y=1000, r=45)]
+def sheet(name, *bubbles, up=""):
+    return dict(name=name, up=up, width=1000, height=1000, topics=list(bubbles), lines=[dict(a=0, b=1, weight=1)] if len(bubbles) > 1 else [])
+
+
+def bubble(name, x, y, *holds):
+    many = sum(1 for n in NOTES if set(n["topics"]) & set(holds or [name]))
+    return dict(name=name, x=x, y=y, r=90, group=0, notes=many, opens=bool(holds), holds=list(holds or [name]))
+
+
 gone = []
 
 
 def memory(said="", **more):
-    has = {t for n in NOTES for t in n["topics"]}
     return web.json_response(dict(
-        said=said, groups=[dict(name="Home", x=490, y=450, r=300, group=0)], width=1000, height=1300, notes=NOTES, topics=[t for t in TOPICS if t["name"] in has], lines=[dict(a=0, b=1, weight=1), dict(a=0, b=2, weight=1)],  # music is off the screen when food is close up
+        said=said, notes=NOTES, sheets=[
+            sheet("", bubble("Home", 300, 300, "food", "garden"), bubble("music", 700, 700)),
+            sheet("Home", bubble("food", 300, 500), bubble("garden", 700, 500))],
         links=[dict(a=1, b=2, why="Both about dinner")] if len(NOTES) == 3 else [],
         places=[dict(id="always", label="Always knows", about="In every conversation."), dict(id="recall", label="Can recall", about="When it matters.")], **more))
 

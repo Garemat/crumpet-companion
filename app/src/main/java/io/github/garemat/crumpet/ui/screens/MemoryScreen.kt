@@ -44,9 +44,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.garemat.crumpet.data.MemoryMap
 import io.github.garemat.crumpet.data.MemoryNote
+import io.github.garemat.crumpet.data.MemorySheet
 import io.github.garemat.crumpet.ui.MemoryViewModel
 import io.github.garemat.crumpet.ui.components.TopicMap
-import io.github.garemat.crumpet.ui.components.within
 import io.github.garemat.crumpet.ui.theme.Green
 import io.github.garemat.crumpet.ui.theme.Ink
 import io.github.garemat.crumpet.ui.theme.Lime
@@ -63,6 +63,7 @@ fun MemoryScreen(vm: MemoryViewModel = viewModel()) {
     val said by vm.said.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     var asList by rememberSaveable { mutableStateOf(false) }
+    var group by rememberSaveable { mutableStateOf("") }  // the page of the map that's open; "" is the top
     var topic by rememberSaveable { mutableStateOf<String?>(null) }
     var place by rememberSaveable { mutableStateOf<String?>(null) }
     var words by rememberSaveable { mutableStateOf("") }
@@ -70,8 +71,11 @@ fun MemoryScreen(vm: MemoryViewModel = viewModel()) {
     var asking by remember { mutableStateOf<Asking?>(null) }
     LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose { vm.clearSaid() } }
     val got = map
-    val chosen = topic?.takeIf { t -> got != null && (got.topics + got.groups).any { it.name == t } }  // its last note may have gone
-    BackHandler(enabled = !asList && chosen != null) { topic = null }
+    // Either may have gone with its last note.
+    val sheet = got?.sheets?.let { all -> all.firstOrNull { it.name == group } ?: all.firstOrNull() } ?: MemorySheet()
+    val chosen = sheet.topics.firstOrNull { it.name == topic && !it.opens }
+    fun back() { if (chosen != null) topic = null else { group = sheet.up; topic = null } }
+    BackHandler(enabled = !asList && (chosen != null || sheet.name.isNotEmpty())) { back() }
 
     Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -95,7 +99,12 @@ fun MemoryScreen(vm: MemoryViewModel = viewModel()) {
         fun LazyListScope.notes(which: List<MemoryNote>) = items(which, key = { it.id }) { n ->
             Note(got, n, open == n.id, !busy, onOpen = { open = if (open == n.id) null else n.id }, onAsk = { asking = Asking(it, n) },
                 onForget = { vm.change(n, "forget") }, onUnlink = { vm.change(n, "unlink", "$it") },
-                onGo = { other -> open = other.id; topic = other.topics.firstOrNull(); words = "" })
+                onGo = { other ->
+                    open = other.id; words = ""
+                    got.sheets.firstOrNull { s -> s.topics.any { !it.opens && it.name in other.topics } }?.let { s ->
+                        group = s.name; topic = s.topics.first { !it.opens && it.name in other.topics }.name
+                    }
+                })
         }
 
         val shown = got.notes.filter { place == null || it.place == place }
@@ -111,15 +120,23 @@ fun MemoryScreen(vm: MemoryViewModel = viewModel()) {
                 notes(found)
             }
         } else {
-            TopicMap(got, chosen, if (place == null) null else shown.flatMap { it.topics }.toSet(), { topic = it; open = null },
-                Modifier.fillMaxWidth().weight(1f))
-            if (chosen == null) {
-                Text("${got.notes.size} notes. Tap a topic, pinch to zoom.", color = Muted, fontSize = 13.sp,
+            TopicMap(sheet, chosen?.name, if (place == null) null else shown.flatMap { it.topics }.toSet(), {
+                open = null
+                if (it?.opens == true) { group = it.name; topic = null } else topic = it?.name
+            }, Modifier.fillMaxWidth().weight(1f))
+            if (chosen == null && sheet.name.isEmpty()) {
+                Text("${got.notes.size} notes. Tap a group to open it.", color = Muted, fontSize = 13.sp,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
             } else LazyColumn(Modifier.fillMaxWidth().weight(1.3f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-                val inside = got.within(chosen)
-                val under = got.notes.filter { n -> n.topics.any { it in inside } }
-                item { SectionTitle(chosen.replaceFirstChar { it.uppercase() }) }
+                val inside = chosen?.holds ?: sheet.topics.flatMap { it.holds }
+                val under = shown.filter { n -> n.topics.any { it in inside } }
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle((chosen?.name ?: sheet.name).replaceFirstChar { it.uppercase() }, Modifier.weight(1f))
+                        TextButton(onClick = { back() }) { Text("Back", color = Green) }
+                    }
+                    if (under.isEmpty()) Text("Nothing here for that filter.", color = Muted)
+                }
                 notes(under)
             }
         }
