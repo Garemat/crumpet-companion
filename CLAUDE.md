@@ -6,7 +6,7 @@ Single-user, sideloaded, never published. Read `README.md` first.
 ## What it is
 A phone gateway that (1) reads **Health Connect** and POSTs it to the brain's `POST /health/ingest`,
 (2) is a native **chat** client of the brain's `/chat` WebSocket, (3) holds that WS open in a
-foreground service to surface Crumpet's proactive messages as **push notifications**, (4) is
+foreground service (restarted by `push/StartReceiver` after a phone restart or an update) to surface Crumpet's proactive messages as **push notifications**, (4) is
 the household's **calendar UI** (view + quick-add, offline-first cache — no DAVx5, no system
 calendar), and (5) computes **presence** on-device (geofenced places → labels to `POST /presence`).
 All over the user's WireGuard VPN — no Firebase, no third-party services.
@@ -18,7 +18,7 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
   is the source of truth; on sync failure we just don't advance the watermark and retry.
 - **Offline posture:** the brain is *usually* reachable but the tunnel isn't guaranteed — chat renders
   from the local cache when offline, sent messages queue in the persisted outbox (pending mark in the
-  UI) and drain in order on reconnect, the WS reconnect backs off 4s→5min (a network callback snaps it
+  UI) until the brain says `received`, so one swallowed by a dead tunnel goes again on reconnect (it ignores an id it has had), the WS reconnect backs off 4s→5min (a network callback snaps it
   back), and a reconnect kicks a throttled one-shot health sync. Intelligence stays on the brain — the
   app never aggregates/analyses beyond the per-day sums it ships to `/health/ingest`.
 - **Calendar = the same offline pattern** (`sync/CalendarSync.kt`): the screen renders ONLY from the

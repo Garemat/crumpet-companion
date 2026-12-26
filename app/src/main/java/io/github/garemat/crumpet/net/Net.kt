@@ -432,14 +432,12 @@ object Net {
     val status: StateFlow<String> = _status     // human-readable, surfaced in Setup for feedback
 
     // User messages ride the PERSISTED outbox (Prefs) so they survive restarts and offline gaps;
-    // the WS session drains it in order and each delivered id is emitted on [sent] so the UI can
-    // clear its pending mark. Control frames (ack/read) stay volatile — the brain re-flushes
+    // the WS session sends it in order, and an entry goes only when the brain says `received`: a dead
+    // tunnel takes a send without an error. Control frames (ack/read) stay volatile — the brain re-flushes
     // undelivered pushes on reconnect anyway, so losing one costs nothing.
     private val control = Channel<String>(Channel.BUFFERED)
     private val queued = Channel<Unit>(Channel.CONFLATED)    // "outbox has new content" signal
     private val retryKick = Channel<Unit>(Channel.CONFLATED) // "network is back — retry now" signal
-    private val _sent = MutableSharedFlow<Long>(extraBufferCapacity = 32)
-    val sent = _sent.asSharedFlow()
 
     /** Signal that the caller just persisted a new outbox entry (persist FIRST, then call this). */
     fun notifyQueued() { queued.trySend(Unit) }
@@ -480,12 +478,17 @@ object Net {
         control.trySend("""{"type":"engaged","active":$active}""")
     }
 
-    private suspend fun DefaultClientWebSocketSession.drainOutbox(prefs: Prefs) {
-        for (m in prefs.outbox()) {
-            send(Frame.Text(json.encodeToString(OutMessage(text = m.text))))
-            prefs.removeFromOutbox(m.id)  // only after the frame is written to the open socket
-            _sent.emit(m.id)
-        }
+    /** [sent]: what has gone over THIS connection. The rest of the outbox is sent (again): the brain ignores an id it has had. */
+    private suspend fun DefaultClientWebSocketSession.drainOutbox(prefs: Prefs, sent: MutableSet<Long>) {
+        for (m in prefs.outbox()) if (sent.add(m.id)) send(Frame.Text(json.encodeToString(OutMessage(id = m.id, text = m.text))))
+    }
+
+    /** He has it. The words go along with the frame, for a chat that isn't showing them yet. */
+    private suspend fun arrived(frame: InFrame, prefs: Prefs): InFrame {
+        val id = frame.sentId ?: return frame
+        val words = prefs.outbox().firstOrNull { it.id == id }?.text
+        prefs.removeFromOutbox(id)
+        return frame.copy(text = words)
     }
 
     /** Maintain the WS with reconnect-on-drop until the calling scope is cancelled.
@@ -507,11 +510,12 @@ object Net {
                     backoff = 4_000L
                     val sender = launch {
                         if (engagedNow) send(Frame.Text("""{"type":"engaged","active":true}"""))
-                        drainOutbox(prefs)  // deliver anything queued while offline, in order
+                        val sent = mutableSetOf<Long>()
+                        drainOutbox(prefs, sent)  // deliver anything queued while offline, in order
                         while (isActive) {
                             select<Unit> {
                                 control.onReceive { send(Frame.Text(it)) }
-                                queued.onReceive { drainOutbox(prefs) }
+                                queued.onReceive { drainOutbox(prefs, sent) }
                             }
                         }
                     }
@@ -519,7 +523,7 @@ object Net {
                         for (frame in incoming) {
                             if (frame is Frame.Text) {
                                 runCatching { json.decodeFromString<InFrame>(frame.readText()) }
-                                    .getOrNull()?.let { _frames.emit(it) }
+                                    .getOrNull()?.let { _frames.emit(if (it.type == "received") arrived(it, prefs) else it) }
                             }
                         }
                     } finally {

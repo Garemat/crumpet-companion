@@ -279,6 +279,15 @@ def use_it():
             check(see("is it raining", 4) and see("Only a drizzle.", 2), "a voice turn shows up as it happens")
             check(see("Take a coat", 14), "the whole answer takes its place")
             check(sum("Only a drizzle" in text for text, *_ in screen()) == 1, "and it's there once")
+            # The connection dies as a message goes: once before it gets there, once after.
+            for words, sign in (("drop before", "Heard you: drop before"), ("drop after", "Got that one.")):
+                tap([b for _, kind, b in screen() if kind.endswith("EditText")][-1])
+                sh("input", "text", words.replace(" ", "%s"))
+                tap(see("Send", 4))
+                check(see(sign, 25), f"a message sent as the connection dies still gets there ({words})")
+                time.sleep(1)
+                check(sum(text == words for text, *_ in screen()) == 1 and brain()["messages"].count(words) == 1, "once")
+                shot(words.replace(" ", "-"))
         sh("input", "keyevent", "111")
         time.sleep(.5)
     # Tapping to talk: the words show as they're said, and the tap still decides when it's over.
@@ -469,7 +478,7 @@ def use_it():
     sh("am", "force-stop", PACKAGE)
     before = len(brain()["tokens"])
     launch()
-    check(see("free till lunch"), "it opens again from cold")
+    check(see("Got that one."), "it opens again from cold, on his latest message")
     for _ in range(20):
         if len(brain()["tokens"]) > before:
             break
@@ -497,14 +506,10 @@ def main():
         check(see("Settings", 30), "it opens")
         pair()
         if args.over:
-            install(args.apk)
             before = len(brain()["tokens"])
+            install(args.apk)
+            check(wait_for(lambda: len(brain()["tokens"]) > before, 20), "it connects again after an update, without being opened")
             launch()
-            for _ in range(30):
-                if len(brain()["tokens"]) > before:
-                    break
-                time.sleep(.5)
-            check(len(brain()["tokens"]) > before, "it's still paired after updating from the previous version")
         tab("Today")
         use_it()
     except Exception as e:  # the script lost its way, which means the app wasn't where it should be

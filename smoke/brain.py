@@ -28,6 +28,7 @@ seen = {"tokens": [], "messages": [], "pressed": [], "discord": True, "sound": 0
 
 
 phones, answers = [], {}
+taken, swallowed, dropped = set(), set(), []
 
 
 async def messages(request):
@@ -52,7 +53,7 @@ async def chat(request):
     phones.append(ws)
     seen["tokens"].append(request.query.get("token") or request.headers.get("Authorization", ""))
     await ws.send_json(dict(type="history", messages=[
-        dict(role=r, text=t, source="app", ts=day(0, "T08:00:00")) for r, t in HISTORY]))
+        dict(role=r, text=t, source="app", ts=day(0, "T08:00:00")) for r, t in HISTORY + dropped]))
     async for msg in ws:
         frame = json.loads(msg.data)
         if frame["type"] in ("phone", "alarm"):
@@ -60,6 +61,18 @@ async def chat(request):
         if frame["type"] == "action_ack" and frame["id"] in answers:
             answers[frame["id"]].set_result(frame["ok"])
         if frame.get("text"):
+            again = frame["id"] in taken
+            if frame["text"].startswith("drop") and not again and frame["id"] not in swallowed:  # the connection dies as it's sent
+                swallowed.add(frame["id"])
+                if frame["text"] == "drop after":  # it got here, but the phone never hears so
+                    taken.add(frame["id"])
+                    seen["messages"].append(frame["text"])
+                    dropped.extend([("user", frame["text"]), ("crumpet", "Got that one.")])
+                break
+            await ws.send_json(dict(type="received", id=frame["id"], again=again))
+            if again:
+                continue
+            taken.add(frame["id"])
             seen["messages"].append(frame["text"])
             await ws.send_json(dict(type="reply", text="Heard you: " + frame["text"]))
             if frame["text"] == "talk":  # as if by voice: it shows up while it's happening

@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 
 /** One record shipped to the brain's POST /health/ingest. Shape matches core/health_ingest.py. */
 @Serializable
@@ -70,7 +71,7 @@ data class EarResult(val verdict: String = "", val words: String = "")
 
 // ---- chat gateway frames (mirror crumpet/gateway/chat_ws.py) ----
 @Serializable
-data class OutMessage(val type: String = "message", val text: String)
+data class OutMessage(val type: String = "message", val id: Long, val text: String)
 
 @Serializable
 data class InFrame(
@@ -93,8 +94,10 @@ data class InFrame(
     val query: String? = null,                 // action navigate: destination (plain text, never a URI)
     val screen: String? = null,                // push: where tapping it should land (a MainActivity route)
     val control: String? = null,               // action media: play | pause | next | prev
+    val again: Boolean = false,                // received: he had it already, from before the connection dropped
 ) {
     val pushId: Int? get() = id?.intOrNull                              // push / dismiss frames
+    val sentId: Long? get() = id?.longOrNull                            // received frames: the outbox id
     val fileId: String? get() = id?.takeIf { it.isString }?.content     // file frames
     val liveId: String? get() = fileId                                  // live / exchange frames: one voice turn
     val actionId: String? get() = fileId                                // action frames (same shape)
