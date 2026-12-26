@@ -122,6 +122,14 @@ class PresenceService : Service() {
                                 }.onFailure { Log.w("PresenceService", "notifications not sent", it) }
                                 return@launch
                             }
+                            // What has come in since a moment (query, epoch millis), kept or still waiting.
+                            if (frame.verb == "messages") {
+                                runCatching {
+                                    val since = frame.query?.toLongOrNull() ?: 0L
+                                    Net.postMessages(base, token, id, NotificationReader.messages(applicationContext, since))
+                                }.onFailure { Log.w("PresenceService", "messages not sent", it) }
+                                return@launch
+                            }
                             val ok = runCatching { ActionRunner.run(applicationContext, frame) }
                                 .getOrDefault(false)
                             Net.ackAction(id, ok)

@@ -1,5 +1,6 @@
 package io.github.garemat.crumpet.notify
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,11 +20,21 @@ class NotificationPolicyTest {
         )) assertFalse(t, NotificationPolicy.hasCode(t))
     }
 
-    @Test fun privateAppsAndCrumpetCannotBePicked() {
+    @Test fun passwordAppsAndCrumpetAreNeverRead() {
         val own = "io.github.garemat.crumpet"
-        for (p in listOf("com.monzo.android", "com.x8bit.bitwarden", "com.barclays.android", own, "$own.test"))
+        for (p in listOf("com.x8bit.bitwarden", "com.google.android.apps.authenticator2", "proton.android.pass", own, "$own.test"))
             assertFalse(p, NotificationPolicy.canOffer(own, p))
-        for (p in listOf("com.whatsapp", "com.google.android.gm", "org.thoughtcrime.securesms"))
+        for (p in listOf("com.whatsapp", "com.google.android.gm", "co.uk.getmondo", "com.barclays.android", "com.facebook.orca"))
             assertTrue(p, NotificationPolicy.canOffer(own, p))
+        for (label in listOf("Proton Pass", "2FAS Auth", "1Password")) assertTrue(label, NotificationPolicy.isSecret(label))
+        for (label in listOf("Monzo", "Messenger", "Google Keep")) assertFalse(label, NotificationPolicy.isSecret(label))
     }
+
+    @Test fun aCountIsNotPartOfAChatsName() {
+        assertEquals("Banjo Club", NotificationPolicy.plainTitle("Banjo Club (3 messages)"))
+        assertEquals("Nerd Herd (Rage!)", NotificationPolicy.plainTitle("Nerd Herd (Rage!) (1 new message)"))
+        assertEquals("Nerd Herd (Rage!)", NotificationPolicy.plainTitle("Nerd Herd (Rage!)"))
+    }
+
+    @Test fun signalIsLeftOutToBeginWith() = assertTrue("org.thoughtcrime.securesms" in NotificationPolicy.LEFT_OUT)
 }

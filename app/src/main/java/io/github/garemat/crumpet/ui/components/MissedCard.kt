@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.data.Prefs
+import io.github.garemat.crumpet.notify.MessageStore
 import io.github.garemat.crumpet.notify.NotificationReader
 import io.github.garemat.crumpet.ui.screens.switchColors
 import io.github.garemat.crumpet.ui.theme.Green
@@ -36,7 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Settings for "what have I missed?": which apps he may read. */
+/** Settings for "what have I missed?": which apps to leave out, and clearing what's kept. */
 @Composable
 fun MissedCard() {
     val context = LocalContext.current
@@ -47,32 +48,40 @@ fun MissedCard() {
         access = NotificationReader.hasAccess(context)
         onPauseOrDispose { }
     }
-    val chosen by prefs.notificationApps.collectAsStateWithLifecycle(emptySet())
+    val out by prefs.notificationsLeftOut.collectAsStateWithLifecycle(emptySet())
     val whileLocked by prefs.notificationsWhileLocked.collectAsStateWithLifecycle(false)
     var picking by remember { mutableStateOf(false) }
+    var cleared by remember { mutableStateOf(false) }
 
     Column {
         Text("What have I missed?", color = Ink, style = MaterialTheme.typography.titleMedium)
         Text(
             when {
                 !access -> "Needs the notification access step above first."
-                chosen.isEmpty() -> "Now pick the apps he can read."
-                else -> "He can read ${chosen.size} app${if (chosen.size == 1) "" else "s"}, only when you ask."
+                out.isEmpty() -> "He can read every app's notifications."
+                else -> "He can read every app's notifications, except ${out.size} you've left out."
             },
-            color = if (access && chosen.isNotEmpty()) Green else Muted, fontSize = 14.sp,
+            color = if (access) Green else Muted, fontSize = 14.sp,
         )
         Spacer(Modifier.height(10.dp))
         if (access) {
             OutlinedButton(onClick = { picking = !picking }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (picking) "Done" else "Choose apps", color = Green)
+                Text(if (picking) "Done" else "Leave apps out", color = Green)
             }
             if (picking) {
                 val apps by produceState(emptyList<Pair<String, String>>()) {
                     value = withContext(Dispatchers.IO) { NotificationReader.choices(context) }
                 }
+                Text("Tick the ones he should never read.", color = Muted, fontSize = 14.sp)
                 for ((pkg, label) in apps) {
-                    val on = pkg in chosen
-                    val toggle = { scope.launch { prefs.setNotificationApp(pkg, !on) }; Unit }
+                    val on = pkg in out
+                    val toggle = {
+                        scope.launch {
+                            prefs.setNotificationsLeftOut(pkg, !on)
+                            if (!on) withContext(Dispatchers.IO) { MessageStore.of(context).forgetApp(pkg) }
+                        }
+                        Unit
+                    }
                     Row(
                         Modifier.fillMaxWidth().clickable(onClick = toggle),
                         verticalAlignment = Alignment.CenterVertically,
@@ -94,10 +103,16 @@ fun MissedCard() {
                     colors = switchColors(),
                 )
             }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { scope.launch { withContext(Dispatchers.IO) { MessageStore.of(context).forgetAll() }; cleared = true } },
+                enabled = !cleared, modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (cleared) "Deleted" else "Delete the messages he's kept", color = if (cleared) Muted else Green) }
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "Read on your own PC, never by Claude. Banking and password apps can't be picked, and login codes are left out.",
+            "Messages are kept on this phone for two days, then deleted. Your own PC reads them to answer you and to spot plans, " +
+                "never Claude. Password apps and login codes are always left out.",
             color = Muted, fontSize = 14.sp,
         )
     }

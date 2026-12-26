@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.garemat.crumpet.notify.NotificationPolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -34,7 +35,7 @@ class Prefs(private val context: Context) {
     private val CAL_OUTBOX = stringPreferencesKey("cal_outbox")    // JSON list of CalMutation (unsent writes)
     private val CAL_NOTE = stringPreferencesKey("cal_note")        // last sync problem, "" when fine
     private val ALWAYS_LISTEN = booleanPreferencesKey("always_listen")
-    private val NOTIF_APPS = stringSetPreferencesKey("notification_apps")
+    private val NOTIF_OUT = stringSetPreferencesKey("notifications_left_out")
     private val NOTIF_LOCKED = booleanPreferencesKey("notifications_while_locked")
     private val SPOTIFY = booleanPreferencesKey("spotify_connected")
     private val json = Json { ignoreUnknownKeys = true }
@@ -43,8 +44,8 @@ class Prefs(private val context: Context) {
     val token: Flow<String> = context.dataStore.data.map { it[TOKEN] ?: "" }
     /** Listen for the wake word around the clock (assist/ListenService). */
     val alwaysListen: Flow<Boolean> = context.dataStore.data.map { it[ALWAYS_LISTEN] ?: false }
-    /** Packages "what have I missed?" may read (notify/NotificationReader). None until picked. */
-    val notificationApps: Flow<Set<String>> = context.dataStore.data.map { it[NOTIF_APPS] ?: emptySet() }
+    /** Packages whose notifications he never reads or keeps (notify/NotificationReader). Everything else, he may. */
+    val notificationsLeftOut: Flow<Set<String>> = context.dataStore.data.map { it[NOTIF_OUT] ?: NotificationPolicy.LEFT_OUT }
     val notificationsWhileLocked: Flow<Boolean> = context.dataStore.data.map { it[NOTIF_LOCKED] ?: false }
     val watermark: Flow<Long> = context.dataStore.data.map { it[WATERMARK] ?: 0L }
 
@@ -62,10 +63,10 @@ class Prefs(private val context: Context) {
         context.dataStore.edit { it[ALWAYS_LISTEN] = on }
     }
 
-    suspend fun setNotificationApp(pkg: String, on: Boolean) {
+    suspend fun setNotificationsLeftOut(pkg: String, out: Boolean) {
         context.dataStore.edit { p ->
-            val now = p[NOTIF_APPS] ?: emptySet()
-            p[NOTIF_APPS] = if (on) now + pkg else now - pkg
+            val now = p[NOTIF_OUT] ?: NotificationPolicy.LEFT_OUT
+            p[NOTIF_OUT] = if (out) now + pkg else now - pkg
         }
     }
 
