@@ -105,6 +105,9 @@ def launch(*extra):
 
 
 def tab(name):
+    if "mInputShown=true" in sh("dumpsys", "input_method"):  # some phones leave the keyboard up, over the tabs
+        sh("input", "keyevent", "4")
+        time.sleep(.5)
     box = see(name)
     if check(box, f"there is a {name} tab"):
         tap(box)
@@ -289,6 +292,25 @@ def use_it():
     check(see("Talking to him"), "it comes back to Settings")
     check(not see("Finish setting up", 0), "the setup list goes away once it's all allowed")
     shot("settings-done")
+    # A message he's asked about after it was read, and what must never be kept. (Android won't post one for root.)
+    def post(tag, who, text):
+        sh(f"su shell cmd notification post -S messaging --conversation 'Banjo Club' --message '{who}:{text}' {tag} x")
+    post("one", "Cinnamon", "Practice Friday at 7?")
+    post("two", "Cinnamon", "Your login code is 482913")
+    time.sleep(3)
+    sh("cmd", "statusbar", "expand-notifications")
+    time.sleep(1)
+    box = see("Clear all", 3)
+    if box:
+        tap(box)
+    sh("cmd", "statusbar", "collapse")
+    kept = brain("/messages").get("items", [])
+    if check(any("Practice Friday" in m["text"] and m["title"] == "Banjo Club" for m in kept), "a message is kept once its notification has gone"):
+        check(not any("482913" in m["text"] for m in kept), "a login code isn't")
+    launch()
+    if check(scroll_to("Delete the messages he's kept"), "Settings can delete what's kept"):
+        tap(see("Delete the messages he's kept"))
+        check(see("Deleted") and not brain("/messages").get("items"), "and does")
     # Over another app, the same in the little window.
     sh("input", "keyevent", "3")
     time.sleep(1)

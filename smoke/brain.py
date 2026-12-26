@@ -27,9 +27,29 @@ CARDS = [
 seen = {"tokens": [], "messages": [], "pressed": [], "discord": True, "sound": 0, "ended": 0, "renamed": []}
 
 
+phones, answers = [], {}
+
+
+async def messages(request):
+    """Ask the phone for everything it has kept, as the real one does every quarter of an hour."""
+    n = f"m{len(answers)}"
+    answers[n] = asyncio.get_running_loop().create_future()
+    for ws in phones:
+        if not ws.closed:
+            await ws.send_json(dict(type="action", id=n, verb="messages", query="0"))
+    return web.json_response(await asyncio.wait_for(answers[n], 4))
+
+
+async def answer(request):
+    if not answers[request.match_info["id"]].done():
+        answers[request.match_info["id"]].set_result(await request.json())
+    return web.json_response(dict(ok=True))
+
+
 async def chat(request):
     ws = web.WebSocketResponse()
     await ws.prepare(request)
+    phones.append(ws)
     seen["tokens"].append(request.query.get("token") or request.headers.get("Authorization", ""))
     await ws.send_json(dict(type="history", messages=[
         dict(role=r, text=t, source="app", ts=day(0, "T08:00:00")) for r, t in HISTORY]))
@@ -175,6 +195,8 @@ def app():
     a.router.add_post("/admin/memory/{id}", remember)
     a.router.add_post("/voice/ear/{id}", ear)
     a.router.add_post("/voice", voice)
+    a.router.add_get("/messages", messages)
+    a.router.add_post("/notifications/{id}", answer)
     a.router.add_get("/seen", lambda _: web.json_response(seen))
     a.router.add_route("*", "/{rest:.*}", everything_else)
     return a
