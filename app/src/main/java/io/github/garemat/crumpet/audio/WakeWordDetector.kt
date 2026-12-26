@@ -52,7 +52,8 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
 
     /** How sure it was the last time it went off, and whether the noise was being taken out then. */
     var score = 0f; private set
-    val loud get() = cleaning
+    val loud get() = cleaning || repaired
+    private var repaired = false
     private val sound = FloatArray(CHUNK_SAMPLES)
 
     // Rolling windows, zero-primed like the shell's autofill.
@@ -71,11 +72,12 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
     private val wakeIn = Array(1) { Array(WW_EMBEDDINGS) { FloatArray(EMB_DIM) } }
     private val wakeOut = Array(1) { FloatArray(1) }
 
-    /** Feed one 1280-sample chunk; true = "hey crumpet" heard. */
-    fun accept(chunk: ShortArray): Boolean {
+    /** Feed one 1280-sample chunk; true = "hey crumpet" heard. [repaired]: [Overflow] is at work on it, which leaves nothing the noise
+     *  remover is needed for (it made the name slightly harder to hear). */
+    fun accept(chunk: ShortArray, repaired: Boolean = false): Boolean {
         require(chunk.size == CHUNK_SAMPLES) { "feed ${CHUNK_SAMPLES}-sample chunks" }
         for (i in 0 until CHUNK_SAMPLES) sound[i] = chunk[i] / 32768f
-        takeNoiseOut()
+        takeNoiseOut(repaired)
         if (deafFor > 0) {
             deafFor--
             return false
@@ -126,9 +128,10 @@ class WakeWordDetector(context: Context, private val threshold: Float = 0.5f) {
         return false
     }
 
-    private fun takeNoiseOut() {
+    private fun takeNoiseOut(repaired: Boolean) {
+        this.repaired = repaired
         val remover = noiseOut ?: return
-        val loud = loudness.hear(sound)
+        val loud = loudness.hear(sound) && !repaired
         if (loud != cleaning) {
             cleaning = loud
             remover.reset()

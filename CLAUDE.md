@@ -69,6 +69,9 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
   service, the face or the overlay holds it; never create a second loop. `ListenService` (type `microphone`) is 24/7
   listening; one pref drives the settings switch, notification action and quick tile. A dead or muted mic reads as exact
   zeros: the loop reopens itself after every turn and restarts with backoff.
+- **Microphone overflow:** in a car (or with loud talk) the Pixel's 16-bit sound goes past the top and comes round at the bottom, a click dozens of
+  times a second. `audio/Overflow.kt` undoes it on everything read from the microphone, 2 ms late, and leaves other sound alone. Any new reader of the
+  microphone needs it too. Wake clips are kept as heard. For odd sound, plot the raw samples before anything else.
 - **What woke him:** `audio/WakeClip.kt` holds the last 3 s in memory and sends them to `POST /voice/woke` only when the wake word goes off,
   so the brain can work out false alarms. Nothing else heard while waiting leaves the phone.
 - **Screen:** `ScreenShare` holds the assistant screenshot in memory. `/voice?screen=1|blocked` only OFFERS it; it is sent

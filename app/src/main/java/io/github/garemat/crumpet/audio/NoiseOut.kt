@@ -131,13 +131,13 @@ class Loudness {
     }
 
     private val levels = ArrayDeque<Float>()
-    private val rumble = listOf(HighPass(.5412), HighPass(1.3066))
+    private val rumble = Rumble()
     var loud = false
         private set
 
     fun hear(sound: FloatArray): Boolean {
         var sum = 0f
-        for (x in sound) sum += abs(rumble.fold(x) { v, f -> f.next(v) })
+        for (x in sound) sum += abs(rumble.next(x))
         levels.addLast(sum / sound.size)
         if (levels.size > KEPT) levels.removeFirst()
         if (levels.size >= LEAST) {
@@ -146,22 +146,31 @@ class Loudness {
         }
         return loud
     }
+}
 
-    /** One half of a filter that leaves out what's below 100 Hz, mostly the microphone being knocked. */
-    private class HighPass(q: Double) {
-        private val w = 2 * PI * 100 / 16000
-        private val a = sin(w) / (2 * q)
-        private val b0 = ((1 + cos(w)) / 2 / (1 + a)).toFloat()
-        private val a1 = (-2 * cos(w) / (1 + a)).toFloat()
-        private val a2 = ((1 - a) / (1 + a)).toFloat()
-        private var z1 = 0f
-        private var z2 = 0f
+/** One half of a filter that leaves out what's below 100 Hz, mostly the microphone being knocked. */
+internal class HighPass(q: Double) {
+    private val w = 2 * PI * 100 / 16000
+    private val a = sin(w) / (2 * q)
+    private val b0 = ((1 + cos(w)) / 2 / (1 + a)).toFloat()
+    private val a1 = (-2 * cos(w) / (1 + a)).toFloat()
+    private val a2 = ((1 - a) / (1 + a)).toFloat()
+    private var z1 = 0f
+    private var z2 = 0f
 
-        fun next(x: Float): Float {
-            val y = b0 * x + z1
-            z1 = -2 * b0 * x - a1 * y + z2
-            z2 = b0 * x - a2 * y
-            return y
-        }
+    fun next(x: Float): Float {
+        val y = b0 * x + z1
+        z1 = -2 * b0 * x - a1 * y + z2
+        z2 = b0 * x - a2 * y
+        return y
     }
+
+    fun reset() { z1 = 0f; z2 = 0f }
+}
+
+/** Takes out what's below 100 Hz. */
+internal class Rumble {
+    private val halves = arrayOf(HighPass(.5412), HighPass(1.3066))
+    fun next(x: Float) = halves[1].next(halves[0].next(x))
+    fun reset() = halves.forEach { it.reset() }
 }
