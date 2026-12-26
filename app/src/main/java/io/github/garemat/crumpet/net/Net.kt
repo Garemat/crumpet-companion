@@ -9,6 +9,8 @@ import io.github.garemat.crumpet.data.InboxButton
 import io.github.garemat.crumpet.data.InboxCard
 import io.github.garemat.crumpet.data.InboxPress
 import io.github.garemat.crumpet.data.InboxState
+import io.github.garemat.crumpet.data.MemoryAct
+import io.github.garemat.crumpet.data.MemoryMap
 import io.github.garemat.crumpet.data.Transcript
 import io.github.garemat.crumpet.data.TranscriptGot
 import io.github.garemat.crumpet.data.TranscriptList
@@ -216,6 +218,24 @@ object Net {
     /** 409 = the card had changed and nothing was done; it carries the list as it is now, like a 200. */
     private suspend fun inboxAnswer(resp: HttpResponse): InboxState {
         if (resp.status.value != 200 && resp.status.value != 409) throw IllegalStateException("inbox ${resp.status.value}")
+        return resp.body()
+    }
+
+    // ---- what he knows ----
+    suspend fun memory(base: String, token: String): MemoryMap =
+        memoryAnswer(client.get("$base/admin/memory") { header("X-Crumpet-Token", token); timeout { requestTimeoutMillis = 15_000 } })
+
+    suspend fun memoryAct(base: String, token: String, note: Int, act: MemoryAct): MemoryMap =
+        memoryAnswer(client.post("$base/admin/memory/$note") {
+            timeout { requestTimeoutMillis = 15_000 }
+            header("X-Crumpet-Token", token)
+            contentType(ContentType.Application.Json)
+            setBody(act)
+        })
+
+    /** 409 = the note had changed, 422 = he said no. Nothing was done, and they carry the map as it is now. */
+    private suspend fun memoryAnswer(resp: HttpResponse): MemoryMap {
+        check(resp.status.value in listOf(200, 409, 422)) { "memory ${resp.status.value}" }
         return resp.body()
     }
 
