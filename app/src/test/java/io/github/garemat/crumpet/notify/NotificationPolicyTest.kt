@@ -36,5 +36,10 @@ class NotificationPolicyTest {
         assertEquals("Nerd Herd (Rage!)", NotificationPolicy.plainTitle("Nerd Herd (Rage!)"))
     }
 
-    @Test fun signalIsLeftOutToBeginWith() = assertTrue("org.thoughtcrime.securesms" in NotificationPolicy.LEFT_OUT)
+    @Test fun signalIsLeftOutToBeginWithUnderEitherName() {
+        val both = setOf("org.thoughtcrime.securesms", "im.molly.app")
+        assertEquals(both, NotificationPolicy.leftOut(null, checked = false))
+        assertEquals(both + "a.b", NotificationPolicy.leftOut(setOf("org.thoughtcrime.securesms", "a.b"), checked = false))
+        assertEquals("let in since", setOf("a.b"), NotificationPolicy.leftOut(setOf("a.b"), checked = true))
+    }
 }
