@@ -69,6 +69,8 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
   service, the face or the overlay holds it; never create a second loop. `ListenService` (type `microphone`) is 24/7
   listening; one pref drives the settings switch, notification action and quick tile. A dead or muted mic reads as exact
   zeros: the loop reopens itself after every turn and restarts with backoff.
+- **What woke him:** `audio/WakeClip.kt` holds the last 3 s in memory and sends them to `POST /voice/woke` only when the wake word goes off,
+  so the brain can work out false alarms. Nothing else heard while waiting leaves the phone.
 - **Screen:** `ScreenShare` holds the assistant screenshot in memory. `/voice?screen=1|blocked` only OFFERS it; it is sent
   to `POST /voice/screen/<id>` when the brain answers `need_screen`. `ScreenPolicy` blocks money/password/health apps
   and sites, an unidentifiable app counts as blocked, and nothing is captured over the lock screen. Keep it that way.

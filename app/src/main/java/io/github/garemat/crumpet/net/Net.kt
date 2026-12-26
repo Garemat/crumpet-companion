@@ -289,6 +289,16 @@ object Net {
             setBody(pcm)
         }.also { check(it.status.value == 200) }.body()
 
+    /** The few seconds that woke him, so the brain can work out what sets him off by mistake. It stays on the user's PC. */
+    suspend fun woke(base: String, token: String, pcm: ByteArray, how: String) {
+        client.post("$base/voice/woke?$how") {
+            timeout { requestTimeoutMillis = 10_000; socketTimeoutMillis = 10_000; connectTimeoutMillis = 5_000 }
+            header("X-Crumpet-Token", token)
+            contentType(ContentType.Application.OctetStream)
+            setBody(pcm)
+        }
+    }
+
     /** The phone is unlocked now ([VoiceResult.needUnlock]); answers like [voice]. */
     suspend fun voiceUnlocked(base: String, token: String, id: String): VoiceResult =
         client.post("$base/voice/unlocked/$id") { header("X-Crumpet-Token", token) }.also { check(it.status.value == 200) }.body()
