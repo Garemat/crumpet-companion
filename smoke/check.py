@@ -239,28 +239,28 @@ def use_it():
     box = scroll_to("See what he knows about you")
     if check(box, "Today leads to his memory"):
         tap(box)
-        sheet = see("Map of 3 topics")
-        if check(sheet, "the map is drawn"):
+        def bubble(x, y):
+            at = see("Map of ")
+            scale = min((at[2] - at[0]) / 1000, (at[3] - at[1]) / 1000, 1.15 * int(re.search(r"(\d+)", sh("wm", "density"))[1]) / 160)
+            x, y = int((at[0] + at[2]) / 2 + (x - 500) * scale), int((at[1] + at[3]) / 2 + (y - 500) * scale)
+            tap((x, y, x, y))
+            time.sleep(1)  # it grows as it opens
+        if check(see("Map of 2 topics"), "the map is drawn"):
             shot("memory")
-            scale = min((sheet[2] - sheet[0]) / 1000, (sheet[3] - sheet[1]) / 1300)
-            x = (sheet[0] + sheet[2]) / 2 + (300 - 500) * scale
-            y = (sheet[1] + sheet[3]) / 2 + (400 - 650) * scale
-            tap((int(x), int(y), int(x), int(y)))
-            check(see("Can't stand olives") and not see("banjo", 0), "tapping a bubble shows its notes and no others")
-            shot("memory-topic")
-            sh("input", "keyevent", "4")
-            see("Tap a topic")
-            y = (sheet[1] + sheet[3]) / 2 + (650 - 650) * scale
-            tap(((sheet[0] + sheet[2]) // 2, int(y), (sheet[0] + sheet[2]) // 2, int(y)))  # in the ring, between its bubbles
-            check(see("Grows tomatoes") and see("Can't stand olives") and not see("banjo", 0), "tapping a group shows everything in it")
+            bubble(300, 300)
+            check(see("Grows tomatoes") and see("Can't stand olives") and not see("banjo", 0), "opening a group shows everything in it")
             shot("memory-group")
+            bubble(700, 500)
+            check(see("Grows tomatoes") and not see("Can't stand olives", 0), "and one topic in it, only its own")
+            shot("memory-topic")
+            tap(see("Back"))
             tap(see("Can't stand olives"))
             check(see("Both about dinner"), "a note says what it's linked to, and why")
             tap(see("Move"))
             tap(see("When it matters"))
             check(see("Moved.") and brain()["remembered"][-1] == ["2", "place", "recall"], "a note can be moved")
             sh("input", "keyevent", "4")
-            check(see("Tap a topic"), "back goes to the whole map")
+            check(see("Tap a group"), "back goes to the whole map")
         tap(see("List"))
         tap(see("banjo"))
         shot("memory-list")
