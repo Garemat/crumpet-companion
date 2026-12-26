@@ -77,6 +77,9 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
 - **Screen:** `ScreenShare` holds the assistant screenshot in memory. `/voice?screen=1|blocked` only OFFERS it; it is sent
   to `POST /voice/screen/<id>` when the brain answers `need_screen`. `ScreenPolicy` blocks money/password/health apps
   and sites, an unidentifiable app counts as blocked, and nothing is captured over the lock screen. Keep it that way.
+- **Hands** (`hands/`, a separate app, not released): uses other apps for him by their buttons. Only on the brain's virtual phone for now, installed by the brain's
+  `scripts/hands-setup.sh`. No internet permission and nothing else it could leak through; commands come from adb alone. It shares `shared/` (`ScreenPolicy`)
+  with the main app. What needs the user's yes is decided in the brain (`docs/backlog/hands.md` there).
 - **Test builds** (debug) install as "Crumpet Test" beside the released app. Merging to main releases to the phone, so try
   changes on the emulator first: Crumpet repo, `docs/backlog/assistant-mode.md`.
 - **Android 17 QPR2+:** a session the wake word opens gets no screen until our bubble is visible, so `CrumpetSession`
