@@ -124,7 +124,7 @@ object Net {
         postAnswer(base, token, id, answer)
 
     private suspend inline fun <reified T> postAnswer(base: String, token: String, id: String, answer: T) {
-        client.post("$base/notifications/$id") {
+        client.post("$base/notifications/$id?v=2") {
             header("X-Crumpet-Token", token)
             contentType(ContentType.Application.Json)
             setBody(answer)

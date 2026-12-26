@@ -124,7 +124,12 @@ class NotificationReader : NotificationListenerService() {
             if (!hasAccess(context)) return MessagesAnswer("off")
             val prefs = Prefs(context)
             val locked = context.getSystemService(KeyguardManager::class.java).isDeviceLocked && !prefs.notificationsWhileLocked.first()
-            return MessagesAnswer("ok", locked, withContext(Dispatchers.IO) { MessageStore.of(context).since(since) })
+            return MessagesAnswer("ok", locked, withContext(Dispatchers.IO) {
+                MessageStore.of(context).run {
+                    prefs.notificationsLeftOut.first().forEach(::forgetApp)
+                    since(since)
+                }
+            })
         }
 
         /** By package and by name: a password app's package doesn't always say what it is. */
@@ -233,7 +238,11 @@ object NotificationPolicy {
     )
 
     /** Left out until the user says otherwise: Signal is where they keep what's sensitive. */
-    val LEFT_OUT = setOf("org.thoughtcrime.securesms")
+    val LEFT_OUT = setOf("org.thoughtcrime.securesms", MOLLY)
+
+    /** Signal under another name. It was missing from the first list, so one saved before then ([checked] = false) gets it too. */
+    private const val MOLLY = "im.molly.app"
+    fun leftOut(saved: Set<String>?, checked: Boolean): Set<String> = saved?.let { if (checked) it else it + MOLLY } ?: LEFT_OUT
 
     fun isSecret(name: String) = name.lowercase().let { n -> SECRET.any { it in n } }
 

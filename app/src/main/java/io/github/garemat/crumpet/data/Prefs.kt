@@ -36,6 +36,7 @@ class Prefs(private val context: Context) {
     private val CAL_NOTE = stringPreferencesKey("cal_note")        // last sync problem, "" when fine
     private val ALWAYS_LISTEN = booleanPreferencesKey("always_listen")
     private val NOTIF_OUT = stringSetPreferencesKey("notifications_left_out")
+    private val NOTIF_CHECKED = booleanPreferencesKey("notifications_left_out_has_molly")
     private val NOTIF_LOCKED = booleanPreferencesKey("notifications_while_locked")
     private val SPOTIFY = booleanPreferencesKey("spotify_connected")
     private val json = Json { ignoreUnknownKeys = true }
@@ -45,7 +46,7 @@ class Prefs(private val context: Context) {
     /** Listen for the wake word around the clock (assist/ListenService). */
     val alwaysListen: Flow<Boolean> = context.dataStore.data.map { it[ALWAYS_LISTEN] ?: false }
     /** Packages whose notifications he never reads or keeps (notify/NotificationReader). Everything else, he may. */
-    val notificationsLeftOut: Flow<Set<String>> = context.dataStore.data.map { it[NOTIF_OUT] ?: NotificationPolicy.LEFT_OUT }
+    val notificationsLeftOut: Flow<Set<String>> = context.dataStore.data.map { NotificationPolicy.leftOut(it[NOTIF_OUT], it[NOTIF_CHECKED] == true) }
     val notificationsWhileLocked: Flow<Boolean> = context.dataStore.data.map { it[NOTIF_LOCKED] ?: false }
     val watermark: Flow<Long> = context.dataStore.data.map { it[WATERMARK] ?: 0L }
 
@@ -65,7 +66,8 @@ class Prefs(private val context: Context) {
 
     suspend fun setNotificationsLeftOut(pkg: String, out: Boolean) {
         context.dataStore.edit { p ->
-            val now = p[NOTIF_OUT] ?: NotificationPolicy.LEFT_OUT
+            val now = NotificationPolicy.leftOut(p[NOTIF_OUT], p[NOTIF_CHECKED] == true)
+            p[NOTIF_CHECKED] = true
             p[NOTIF_OUT] = if (out) now + pkg else now - pkg
         }
     }
