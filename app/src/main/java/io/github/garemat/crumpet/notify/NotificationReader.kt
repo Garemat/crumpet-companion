@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.garemat.crumpet.data.Prefs
+import io.github.garemat.crumpet.push.Outgoing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -57,13 +58,42 @@ class NotificationReader : NotificationListenerService() {
         if (isNoise(s) || isSummary(s)) return
         work.launch {
             runCatching {
-                if (allowed(applicationContext, s.packageName, Prefs(applicationContext).notificationsLeftOut.first()))
-                    MessageStore.of(applicationContext).add(s.packageName, toMessages(applicationContext, s))
+                if (allowed(applicationContext, s.packageName, Prefs(applicationContext).notificationsLeftOut.first())) {
+                    val messages = toMessages(applicationContext, s)
+                    MessageStore.of(applicationContext).add(s.packageName, messages)
+                    keepReply(s, messages)
+                }
             }.onFailure { Log.w("NotificationReader", "a message wasn't kept", it) }
         }
     }
 
+    private fun keepReply(s: StatusBarNotification, messages: List<KeptMessage>) {
+        val said = messages.filter { it.who.isNotEmpty() }  // only chats: an email's reply box isn't this
+        val last = said.lastOrNull() ?: return
+        val box = Replies.boxOf(s.notification) ?: return
+        replies.keep(Replies.Box(s.packageName, ReplyChat(last.app, last.chat, last.title, last.group, said.map { it.who }.distinct(), last.at), box))
+    }
+
     companion object {
+        private val replies = Replies()
+
+        /** The chats that can be answered now. */
+        suspend fun chats(context: Context): ChatsAnswer {
+            if (!hasAccess(context) || live == null) return ChatsAnswer("off")
+            val out = Prefs(context).notificationsLeftOut.first()
+            return ChatsAnswer("ok", replies.all { allowed(context, it, out) })
+        }
+
+        /** Answer one, with words the user has said yes to. [what]: {key, to: the chat, words}. */
+        suspend fun reply(context: Context, what: String): Boolean? {
+            val message = Outgoing.read(what) ?: return false
+            if (!hasAccess(context)) return false
+            val out = Prefs(context).notificationsLeftOut.first()
+            val box = replies.of(message.to) { allowed(context, it, out) } ?: return false
+            if (!Outgoing.firstTime(context, "chat-${message.key}")) return null
+            return Replies.send(context, box.action, message.words)
+        }
+
         @Volatile private var live: NotificationReader? = null
 
         fun hasAccess(context: Context) =

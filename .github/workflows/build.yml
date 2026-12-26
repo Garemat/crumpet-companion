@@ -28,7 +28,7 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest
 
       - name: Assemble debug
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleDebug :chatapp:assembleDebug
 
       - name: Let the virtual phone use the hardware
         run: |

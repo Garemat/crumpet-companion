@@ -85,12 +85,12 @@ async def do(request):
 
 
 async def contacts(request):
-    """Whose number goes with a name."""
+    """Whose number goes with a name, or (verb=chats) which chats can be answered."""
     n = f"c{len(answers)}"
     answers[n] = asyncio.get_running_loop().create_future()
     for ws in phones:
         if not ws.closed:
-            await ws.send_json(dict(type="action", id=n, verb="contacts", query=request.query["name"]))
+            await ws.send_json(dict(type="action", id=n, verb=request.query.get("verb", "contacts"), query=request.query.get("name", "")))
     return web.json_response(await asyncio.wait_for(answers[n], 6))
 
 

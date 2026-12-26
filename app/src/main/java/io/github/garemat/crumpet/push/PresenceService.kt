@@ -141,8 +141,17 @@ class PresenceService : Service() {
                                 return@launch
                             }
                             // No answer when it can't tell if it went: "it didn't" would have it sent again.
-                            if (frame.verb == "text") {
-                                Texts.send(applicationContext, frame.query.orEmpty())?.let { Net.ackAction(id, it) }
+                            if (frame.verb == "text" || frame.verb == "reply") {
+                                val what = frame.query.orEmpty()
+                                val went = if (frame.verb == "text") Texts.send(applicationContext, what) else NotificationReader.reply(applicationContext, what)
+                                went?.let { Net.ackAction(id, it) }
+                                return@launch
+                            }
+                            // Which chats have a reply box to use.
+                            if (frame.verb == "chats") {
+                                runCatching {
+                                    Net.postChats(base, token, id, NotificationReader.chats(applicationContext))
+                                }.onFailure { Log.w("PresenceService", "chats not sent", it) }
                                 return@launch
                             }
                             val ok = runCatching { ActionRunner.run(applicationContext, frame) }
