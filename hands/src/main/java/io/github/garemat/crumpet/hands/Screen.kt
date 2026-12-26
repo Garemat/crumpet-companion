@@ -11,13 +11,27 @@ class Item(val node: AccessibilityNodeInfo, val label: String, val kind: String,
 /** What an app shows, as a list: the words, and what can be pressed, filled in or scrolled. */
 object Screen {
     private const val MOST = 160
+    private const val MOST_WEB = 600
     private const val LONGEST = 240
+    private const val LONGEST_WEB = 800  // a product, with its price at the end
 
-    fun read(root: AccessibilityNodeInfo): List<Item> = mutableListOf<Item>().also { walk(root, it, false) }.take(MOST)
+    fun read(root: AccessibilityNodeInfo): List<Item> = mutableListOf<Item>().also { walk(root, it, false, MOST, false) }
+
+    /** A web page, all of it and not just what's in view, and nothing of the browser round it: no address bar, no menu. */
+    fun readPage(root: AccessibilityNodeInfo): List<Item>? = page(root)?.let { p -> mutableListOf<Item>().also { walk(p, it, false, MOST_WEB, true) } }
+
+    /** One thing as it is now, to compare with how it was. */
+    fun again(node: AccessibilityNodeInfo, web: Boolean): Item? = mutableListOf<Item>().also { walk(node, it, false, 1, web) }.firstOrNull()
+
+    private fun page(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.className == "android.webkit.WebView") return node
+        for (i in 0 until node.childCount) node.getChild(i)?.let(::page)?.let { return it }
+        return null
+    }
 
     /** [spoken]: something further out has already said these words, as its own label. */
-    private fun walk(node: AccessibilityNodeInfo, out: MutableList<Item>, spoken: Boolean) {
-        if (!node.isVisibleToUser || out.size >= MOST) return
+    private fun walk(node: AccessibilityNodeInfo, out: MutableList<Item>, spoken: Boolean, most: Int, unseen: Boolean) {
+        if (!(unseen || node.isVisibleToUser) || out.size >= most) return
         val kind = when {
             node.isEditable -> "field"
             node.isCheckable && (node.isClickable || node.isCheckable && !spoken) -> "switch"
@@ -29,9 +43,9 @@ object Screen {
         val own = own(node)
         val label = if (usable && own.isEmpty()) inside(node) else own
         if (usable || kind == "list" || (label.isNotEmpty() && !spoken)) {
-            out += Item(node, label.take(LONGEST), kind, Rect().also { node.getBoundsInScreen(it) })
+            out += Item(node, label.take(if (unseen) LONGEST_WEB else LONGEST), kind, Rect().also { node.getBoundsInScreen(it) })
         }
-        for (i in 0 until node.childCount) node.getChild(i)?.let { walk(it, out, spoken || (usable && label.isNotEmpty())) }
+        for (i in 0 until node.childCount) node.getChild(i)?.let { walk(it, out, spoken || (usable && label.isNotEmpty()), most, unseen) }
     }
 
     /** Its own words. A password is never read out, only that there is one. */

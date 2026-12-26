@@ -7,8 +7,10 @@ import android.graphics.Bitmap
 import android.graphics.Path
 import android.net.LocalServerSocket
 import android.net.LocalSocket
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Browser
 import android.text.InputType
 import android.util.Base64
 import android.util.Log
@@ -33,6 +35,7 @@ class HandsService : AccessibilityService() {
     @Volatile private var moved = 0L          // when the screen last changed
     private var seen: List<Item> = emptyList()  // what the numbers in a request mean
     private var look = 0
+    private var web = false                     // a web page in the browser, not an app
 
     override fun onServiceConnected() {
         if (server != null) return
@@ -74,7 +77,8 @@ class HandsService : AccessibilityService() {
         val app = ask.getString("app")
         if (ScreenPolicy.isBlocked(app)) return JSONObject().put("error", "never in that app")
         val act = ask.getString("do")
-        if (act == "open") return open(app)
+        web = ask.optString("site").isNotEmpty()
+        if (act == "open") return open(app, ask.optString("site"))
         val root = front(app) ?: return elsewhere()
         when (act) {
             "look" -> return screen(app)
@@ -124,8 +128,8 @@ class HandsService : AccessibilityService() {
     /** The thing they mean: number [n] of look [look], still there and still saying the same. Otherwise nothing is touched. */
     private fun pick(ask: JSONObject): AccessibilityNodeInfo? {
         val item = seen.getOrNull(ask.optInt("n", -1)) ?: return null
-        if (ask.optInt("look") != look || !item.node.refresh() || !item.node.isVisibleToUser) return null
-        val now = Screen.read(item.node).firstOrNull() ?: return null
+        if (ask.optInt("look") != look || !item.node.refresh() || !(web || item.node.isVisibleToUser)) return null
+        val now = Screen.again(item.node, web) ?: return null
         return item.node.takeIf { now.label == item.label && now.kind == item.kind }
     }
 
@@ -148,14 +152,16 @@ class HandsService : AccessibilityService() {
 
     private fun screen(app: String): JSONObject {
         val root = front(app) ?: return elsewhere()
-        seen = Screen.read(root)
+        seen = (if (web) Screen.readPage(root) else Screen.read(root)) ?: return problem("there's no page there")
         look++
         return JSONObject().put("look", look).put("items", Screen.asJson(seen))
     }
 
-    private fun open(app: String): JSONObject {
-        val start = packageManager.getLaunchIntentForPackage(app) ?: return problem("that app isn't on this phone")
-        startActivity(start.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    /** [site]: a page to open, in a browser. */
+    private fun open(app: String, site: String): JSONObject {
+        val start = if (site.isEmpty()) packageManager.getLaunchIntentForPackage(app)?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK) else
+            Intent(Intent.ACTION_VIEW, Uri.parse(site)).setPackage(app).putExtra(Browser.EXTRA_APPLICATION_ID, packageName)  // in the same tab each time
+        startActivity(start?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return problem("that app isn't on this phone"))
         val end = SystemClock.uptimeMillis() + 10_000
         while (front(app) == null && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
         settle()
