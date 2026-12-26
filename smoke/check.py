@@ -98,7 +98,7 @@ def process():
 
 
 def brain(path="/seen"):
-    return json.load(urllib.request.urlopen(f"http://127.0.0.1:8810{path}", timeout=5))
+    return json.load(urllib.request.urlopen(f"http://127.0.0.1:8810{path}", timeout=12))
 
 
 def launch(*extra):
@@ -208,6 +208,25 @@ def alarms():
         check(wait_for(lambda: brain()["phone"][-1]["next"] == 0, 4), "and it can be turned off")
 
 
+def texts():
+    """A name finds its number, and a text goes out once, however often it's asked for. Virtual phones only text each other."""
+    for uri, *what in (("raw_contacts", "account_type:n:", "account_name:n:"),
+                       ("data", "raw_contact_id:i:1", "mimetype:s:vnd.android.cursor.item/name", "data1:s:Robin\\ Smoke"),
+                       ("data", "raw_contact_id:i:1", "mimetype:s:vnd.android.cursor.item/phone_v2", "data1:s:07700900123", "data2:i:2")):
+        sh("content", "insert", "--uri", f"content://com.android.contacts/{uri}", *(x for w in what for x in ("--bind", w)))
+    found = brain("/contacts?name=robin")
+    if check(found["status"] == "ok" and [(c["name"], c["kind"]) for c in found["items"]] == [("Robin Smoke", "mobile")], "a name finds the contact"):
+        check(brain("/contacts?name=0770")["items"] == [] and brain("/contacts?name=nobody")["items"] == [], "and only a name does")
+    words = "Running ten minutes late, " + "sorry. " * 30  # more than one message long
+    text = json.dumps(dict(key="1-0", to="07700900123", words=words))
+    before = sh("content", "query", "--uri", "content://sms", "--projection", "body").count("ten minutes late")
+    check(do("text", query=text) is True, "a text is sent, and it says so")
+    again = do("text", query=text)  # no answer: it can't say it wasn't sent
+    sent = sh("content", "query", "--uri", "content://sms", "--projection", "body").count("ten minutes late")
+    check(again is None and sent - before == 1, "the same one never goes twice")
+    check(do("text", query="junk") is False, "and nonsense isn't sent")
+
+
 def use_it():
     check(not see("isn't responding", 0), "it isn't frozen")
     first = process()
@@ -269,6 +288,7 @@ def use_it():
         check(brain()["discord"] is False, "the Discord switch works")
 
     alarms()
+    texts()
 
     tab("Today")
     tap(scroll_to("steps"))

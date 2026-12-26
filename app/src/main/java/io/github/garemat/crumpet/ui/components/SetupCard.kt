@@ -41,6 +41,7 @@ import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.geo.PresenceWorker
 import io.github.garemat.crumpet.health.HealthRepo
 import io.github.garemat.crumpet.notify.NotificationReader
+import io.github.garemat.crumpet.push.Texts
 import io.github.garemat.crumpet.ui.screens.SectionTitle
 import io.github.garemat.crumpet.ui.screens.SoftCard
 import io.github.garemat.crumpet.ui.theme.Green
@@ -59,6 +60,7 @@ private enum class Need(val label: String, val why: String) {
     Health("Health Connect", "Your food, weight, steps, sleep and workouts. He only reads them."),
     Assistant("Phone assistant", "Choose Crumpet, so he opens over any app."),
     Missed("Notification access", "For \"what have I missed?\". Greyed out? In App info, tap the three dots, then \"Allow restricted settings\"."),
+    Texts("Texts", "So he can find someone in your contacts, and send a text once you've said yes to it. Greyed out? In App info, tap the three dots, then \"Allow restricted settings\"."),
     Install("Installing updates", "So he can update himself."),
     Spotify("Spotify", "So he can start music on this phone."),
 }
@@ -73,6 +75,7 @@ private suspend fun missing(context: Context, health: HealthRepo): List<Need> = 
         Need.Health -> !health.available || runCatching { health.hasAllPermissions() }.getOrDefault(false)
         Need.Assistant -> CrumpetInteractionService.isAssistant(context)
         Need.Missed -> NotificationReader.hasAccess(context)
+        Need.Texts -> !Texts.possible(context) || Texts.allowed(context)
         Need.Install -> context.packageManager.canRequestPackageInstalls()
         Need.Spotify -> !hasSpotify(context) || Prefs(context).spotifyConnected()
     }
@@ -114,6 +117,7 @@ fun SetupCard(health: HealthRepo, spotifyMsg: String?, onSpotify: () -> Unit, on
             Need.Notify -> if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else null
             Need.Mic -> arrayOf(Manifest.permission.RECORD_AUDIO)
             Need.Location -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            Need.Texts -> Texts.PERMISSIONS
             Need.LocationAlways -> arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
             else -> null
         }

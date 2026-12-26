@@ -133,6 +133,18 @@ class PresenceService : Service() {
                                 }.onFailure { Log.w("PresenceService", "messages not sent", it) }
                                 return@launch
                             }
+                            // Whose number goes with a name, for a text they've asked for.
+                            if (frame.verb == "contacts") {
+                                runCatching {
+                                    Net.postContacts(base, token, id, Texts.contacts(applicationContext, frame.query.orEmpty()))
+                                }.onFailure { Log.w("PresenceService", "contacts not sent", it) }
+                                return@launch
+                            }
+                            // No answer when it can't tell if it went: "it didn't" would have it sent again.
+                            if (frame.verb == "text") {
+                                Texts.send(applicationContext, frame.query.orEmpty())?.let { Net.ackAction(id, it) }
+                                return@launch
+                            }
                             val ok = runCatching { ActionRunner.run(applicationContext, frame) }
                                 .getOrDefault(false)
                             Net.ackAction(id, ok)
