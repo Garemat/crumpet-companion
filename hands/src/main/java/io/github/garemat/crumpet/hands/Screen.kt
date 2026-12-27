@@ -39,13 +39,16 @@ object Screen {
             node.isScrollable -> "list"
             else -> "text"
         }
+        val longest = if (unseen) LONGEST_WEB else LONGEST
         val usable = kind == "field" || kind == "switch" || kind == "button"
         val own = own(node)
         val label = if (usable && own.isEmpty()) inside(node) else own
         if (usable || kind == "list" || (label.isNotEmpty() && !spoken)) {
-            out += Item(node, label.take(if (unseen) LONGEST_WEB else LONGEST), kind, Rect().also { node.getBoundsInScreen(it) })
+            out += Item(node, label.take(longest), kind, Rect().also { node.getBoundsInScreen(it) })
         }
-        for (i in 0 until node.childCount) node.getChild(i)?.let { walk(it, out, spoken || (usable && label.isNotEmpty()), most, unseen) }
+        // A website may make the whole page one button. Cut short, that hasn't said what's in it.
+        val said = usable && label.isNotEmpty() && !(unseen && label.length > longest)
+        for (i in 0 until node.childCount) node.getChild(i)?.let { walk(it, out, spoken || said, most, unseen) }
     }
 
     /** Its own words. A password is never read out, only that there is one. */
