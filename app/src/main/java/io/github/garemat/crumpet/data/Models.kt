@@ -333,6 +333,10 @@ data class CalMutation(
     )
 }
 
+/** POST /calendar/busy: [start, end] in UTC, for the next [days]. All of it each time, so what's been moved or dropped goes; 0 days means forget it. */
+@Serializable
+data class BusyBody(val days: Int, val busy: List<List<String>>)
+
 /** POST /calendar/event body — field names are the brain's endpoint contract. */
 @Serializable
 data class CalCreateBody(

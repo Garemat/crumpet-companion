@@ -22,6 +22,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val prefs = Prefs(applicationContext)
         val (base, token, watermark) = prefs.config()
         if (base.isBlank() || token.isBlank()) return Result.success() // not paired yet
+        runCatching { WorkCalendar.send(applicationContext) }  // a meeting may have moved since the app was last open
 
         val repo = HealthRepo(applicationContext)
         // Per-type sync: one missing grant must never silently stop the WHOLE sync — run with

@@ -1,6 +1,7 @@
 package io.github.garemat.crumpet.net
 
 import io.github.garemat.crumpet.data.AttachResult
+import io.github.garemat.crumpet.data.BusyBody
 import io.github.garemat.crumpet.data.CalCreateBody
 import io.github.garemat.crumpet.data.CalendarListResponse
 import io.github.garemat.crumpet.data.HealthRecord
@@ -164,6 +165,16 @@ object Net {
             400 -> resp.bodyAsText().take(200).ifBlank { "the brain refused it" }
             else -> throw IllegalStateException("calendar delete ${resp.status.value}")
         }
+    }
+
+    /** When the user is busy at work: the times only (sync/WorkCalendar). */
+    suspend fun busy(base: String, token: String, body: BusyBody) {
+        val resp = client.post("$base/calendar/busy") {
+            header("X-Crumpet-Token", token)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        check(resp.status.value == 200) { "busy times ${resp.status.value}" }
     }
 
     // ---- transcripts ----

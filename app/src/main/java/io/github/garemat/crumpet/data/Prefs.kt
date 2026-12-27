@@ -38,6 +38,7 @@ class Prefs(private val context: Context) {
     private val NOTIF_OUT = stringSetPreferencesKey("notifications_left_out")
     private val NOTIF_CHECKED = booleanPreferencesKey("notifications_left_out_has_molly")
     private val NOTIF_LOCKED = booleanPreferencesKey("notifications_while_locked")
+    private val WORK_CALENDAR = longPreferencesKey("work_calendar")  // its id on this phone (sync/WorkCalendar)
     private val SPOTIFY = booleanPreferencesKey("spotify_connected")
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -58,6 +59,12 @@ class Prefs(private val context: Context) {
 
     suspend fun setSpotifyConnected() {
         context.dataStore.edit { it[SPOTIFY] = true }
+    }
+
+    suspend fun workCalendar(): Long? = context.dataStore.data.first()[WORK_CALENDAR]
+
+    suspend fun setWorkCalendar(id: Long?) {
+        context.dataStore.edit { if (id == null) it.remove(WORK_CALENDAR) else it[WORK_CALENDAR] = id }
     }
 
     suspend fun setAlwaysListen(on: Boolean) {

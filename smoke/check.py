@@ -252,6 +252,33 @@ def replies():
     check(do("reply", query=json.dumps(dict(key="3-0", to="nowhere", words="Hi"))) is False, "a chat it doesn't know is refused")
 
 
+def work_calendar():
+    """Another app's calendar on the phone: once it's picked, he's told when they're busy, and never with what."""
+    def put(uri, **what):
+        bind = [x for k, v in what.items() for x in ("--bind", f"{k}:{'i' if isinstance(v, int) else 's'}:{v}")]
+        sh("content", "insert", "--uri", f"'content://com.android.calendar/{uri}?caller_is_syncadapter=true&account_name=work&account_type=LOCAL'", *bind)
+    put("calendars", name="Work", calendar_displayName="Smoke\\ Office", account_name="work", account_type="LOCAL", ownerAccount="work", calendar_access_level=700, sync_events=1, visible=1)
+    row = re.search(r"_id=(\d+), calendar_displayName=Smoke Office", sh("content", "query", "--uri", "content://com.android.calendar/calendars", "--projection", "_id:calendar_displayName"))
+    if not check(row, "the pretend work calendar is there"):
+        return
+    noon = (int(sh("date", "+%s")) // 86400 + 2) * 86400 + 12 * 3600
+    for title, hour, free in (("Project\\ Walrus", 0, 0), ("Lunch\\ Walrus", 3, 1)):
+        put("events", calendar_id=int(row[1]), title=title, dtstart=f"{(noon + hour * 3600)}000", dtend=f"{(noon + (hour + 1) * 3600)}000", eventTimezone="UTC", availability=free)
+    settings()
+    check(scroll_to("So he can plan round your meetings") and not brain().get("busy"), "nothing is said until they choose a calendar")
+    tap(next(b for text, _, b in screen() if text == "Choose"))
+    if check(see("Which one is work?") and see("Smoke Office"), "it asks which one"):
+        tap(see("Smoke Office"))
+        check(see("1 busy time in the next two weeks"), "it says how many busy times it found")
+        shot("work-calendar")
+        when = [time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(noon + h * 3600)) for h in (0, 1)]
+        check(brain()["busy"][-1] == dict(days=14, busy=[when]), "he's told the time of the meeting, not of what's marked free")
+        check("Walrus" not in json.dumps(brain()), "and never what it is")
+        tap(next(b for text, _, b in screen() if text == "Change"))
+        tap(see("Stop using it"))
+        check(see("So he can plan round your meetings") and brain()["busy"][-1] == dict(days=0, busy=[]), "and he forgets it when they stop")
+
+
 def use_it():
     check(not see("isn't responding", 0), "it isn't frozen")
     first = process()
@@ -323,6 +350,7 @@ def use_it():
 
     alarms()
     texts()
+    work_calendar()
 
     tab("Today")
     tap(scroll_to("steps"))
