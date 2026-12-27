@@ -40,6 +40,7 @@ import io.github.garemat.crumpet.ui.components.AssistantCard
 import io.github.garemat.crumpet.ui.components.MissedCard
 import io.github.garemat.crumpet.ui.components.SetupCard
 import io.github.garemat.crumpet.ui.components.UpdateRow
+import io.github.garemat.crumpet.ui.components.WorkCalendarRow
 import io.github.garemat.crumpet.ui.theme.SurfaceHigh
 import io.github.garemat.crumpet.ui.theme.Green
 import io.github.garemat.crumpet.ui.theme.Ink
@@ -73,6 +74,8 @@ fun SetupScreen(vm: AppViewModel, onOpenPlaces: () -> Unit, onOpenApps: () -> Un
         SoftCard {
             Line("Places", "Home, work, the gym. Only the names leave the phone.", "Manage places", onOpenPlaces)
             PresenceStatus()
+            Spacer(Modifier.height(16.dp))
+            WorkCalendarRow()
             Spacer(Modifier.height(16.dp))
             Line("Health", syncMsg ?: "Sent every 3 hours, and when you open the app.", "Sync now") { vm.syncNow() }
         }

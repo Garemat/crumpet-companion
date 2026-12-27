@@ -54,6 +54,8 @@ object CalendarSync {
             }
         }
 
+        runCatching { WorkCalendar.send(context) }  // the next sync tells him again anyway
+
         return try {
             prefs.setCalCache(Net.calendarList(base, token, WINDOW_DAYS).events)
             true

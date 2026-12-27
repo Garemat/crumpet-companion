@@ -217,6 +217,11 @@ async def voice(request):
     return web.json_response(dict(ok=True, heard="put the kettle on", reply="On it.", end_conversation=True))
 
 
+async def busy(request):
+    seen.setdefault("busy", []).append(await request.json())
+    return web.json_response(dict(ok=True))
+
+
 async def everything_else(_):
     return web.json_response(dict(ok=True))
 
@@ -225,6 +230,7 @@ def app():
     a = web.Application()
     a.router.add_get("/chat", chat)
     a.router.add_get("/calendar", calendar)
+    a.router.add_post("/calendar/busy", busy)
     a.router.add_get("/transcripts", transcripts)
     a.router.add_post("/transcripts", transcripts)
     a.router.add_get("/transcripts/{id}", transcript)
