@@ -196,6 +196,49 @@ def alarms():
         check(not see("Snooze", 0), "with nothing to snooze")
         tap(see("Stop"))
         check(wait_for(lambda: not ringing(), 4), "Stop stops it")
+    # With the phone in use there's always a way to stop it: swipe it away, open the app, or ask him.
+    def goes_off(key, **what):
+        sh("input", "keyevent", "224")
+        sh("wm", "dismiss-keyguard")
+        sh("input", "keyevent", "3")
+        do("alarms", query=json.dumps([dict(key=key, at=at(5), label="In use", **what)]))
+        return check(wait_for(ringing, 15), f"one goes off with the phone in use ({key})")
+    if goes_off("10-swipe"):
+        time.sleep(2)
+        sh("cmd", "statusbar", "expand-notifications")
+        if check(box := see("In use", 5), "its notification is there"):
+            x, y = (box[0] + box[2]) // 2, (box[1] + box[3]) // 2
+            sh("input", "swipe", str(x), str(y), str(x + 700), str(y), "120")
+            check(wait_for(lambda: not ringing(), 5), "swiping it away quietens it")
+        sh("cmd", "statusbar", "collapse")
+    if goes_off("11-app", timer=True):
+        launch()
+        if check(see("Stop", 6) and see("In use", 2), "opening the app shows it"):
+            shot("ringing-in-app")
+            sh("input", "keyevent", "3")
+            launch()
+            tap(see("Stop", 6))
+            check(wait_for(lambda: not ringing(), 4), "and stops it, even after leaving it once")
+            check(see("Today", 6), "and then there's the app")
+    if goes_off("12-ask"):
+        check(do("alarm_stop") and wait_for(lambda: not ringing(), 4), "he can stop it when asked")
+        check(do("alarm_stop") is False, "and says when there's nothing to stop")
+    sh("pm", "revoke", PACKAGE, "android.permission.POST_NOTIFICATIONS")  # this closes the app
+    launch()
+    sh("cmd", "role", "add-role-holder", "android.app.role.ASSISTANT", PACKAGE)
+    time.sleep(4)
+    if goes_off("13-unseen"):
+        check(see("Stop", 6), "with notifications off it still fills the screen, for the phone's assistant")
+        tap(see("Stop", 1) or (0, 0, 2, 2))
+        check(wait_for(lambda: not ringing(), 4), "and stops")
+    sh("pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    sh("cmd", "role", "remove-role-holder", "android.app.role.ASSISTANT", PACKAGE)
+    # One that's snoozed, for the end.
+    if goes_off("8-now"):
+        do("alarms", query="[]")
+        sh("cmd", "statusbar", "expand-notifications")
+        tap(see("Snooze", 5) or (0, 0, 2, 2))
+        sh("cmd", "statusbar", "collapse")
     do("alarms", query="[]")
     check(do("volume", control="media", query="50") and do("open_app", query="no such app") is False, "he can turn it up, and says when he couldn't")
     check(brain().get("phone"), "it says when it's picked up and put down")
@@ -203,8 +246,8 @@ def alarms():
     sh("wm", "dismiss-keyguard")
     launch()
     tab("Today")
-    if check(scroll_to("Up you get, snoozed"), "Today shows the snoozed one"):
-        tap(see("Up you get alarm"))
+    if check(scroll_to("In use, snoozed"), "Today shows the snoozed one"):
+        tap(see("In use alarm"))
         check(wait_for(lambda: brain()["phone"][-1]["next"] == 0, 4), "and it can be turned off")
 
 

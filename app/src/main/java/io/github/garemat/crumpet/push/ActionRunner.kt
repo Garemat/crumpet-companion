@@ -15,6 +15,7 @@ import android.view.KeyEvent
 import io.github.garemat.crumpet.assist.CrumpetSession
 import io.github.garemat.crumpet.alarm.AlarmNotes
 import io.github.garemat.crumpet.alarm.AlarmStore
+import io.github.garemat.crumpet.alarm.RingService
 import io.github.garemat.crumpet.data.InFrame
 import io.github.garemat.crumpet.net.Net
 import kotlin.math.roundToInt
@@ -37,6 +38,7 @@ object ActionRunner {
         // and registers as a Connect device, then disconnects. No data, no UI, no launch.
         "wake_spotify" -> SpotifyWake.wake(context)
         "alarms" -> alarms(context, frame.query.orEmpty())
+        "alarm_stop" -> stopAlarm(context)
         "volume" -> volume(context, frame.control.orEmpty(), frame.query?.toIntOrNull())
         "torch" -> onOff(frame.control)?.let { torch(context, it) } ?: false
         "quiet" -> onOff(frame.control)?.let { quiet(context, it) } ?: false
@@ -85,6 +87,14 @@ object ActionRunner {
         merge.unheard.forEach { Net.alarm(it.key, on = false) }
         merge.fresh.filter { it.tell }.forEach { AlarmNotes.heSet(ctx, it) }
         true
+    }
+
+    /** "Stop the alarm": the one ringing, and any that was snoozed. False if there was neither. */
+    private suspend fun stopAlarm(ctx: Context): Boolean = withContext(Dispatchers.IO) {
+        val snoozed = AlarmStore.forgetSnoozed(ctx)
+        val ringing = AlarmStore.ringing(ctx) != null
+        if (ringing) ctx.startService(Intent(ctx, RingService::class.java).setAction(RingService.STOP))
+        ringing || snoozed
     }
 
     private fun onOff(control: String?): Boolean? = when (control) { "on" -> true; "off" -> false; else -> null }

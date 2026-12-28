@@ -33,6 +33,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import io.github.garemat.crumpet.alarm.AlarmStore
+import io.github.garemat.crumpet.alarm.RingActivity
 import io.github.garemat.crumpet.geo.PresenceWorker
 import io.github.garemat.crumpet.push.PresenceService
 import io.github.garemat.crumpet.sync.SyncWorker
@@ -66,6 +68,12 @@ class MainActivity : ComponentActivity() {
         PresenceWorker.schedule(applicationContext)
         takeRoute(intent)
         setContent { CrumpetTheme { CrumpetApp() } }
+    }
+
+    /** Opening the app while an alarm rings always gives a way to stop it. */
+    override fun onResume() {
+        super.onResume()
+        AlarmStore.ringing(this)?.let { startActivity(RingActivity.intent(this, it)) }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

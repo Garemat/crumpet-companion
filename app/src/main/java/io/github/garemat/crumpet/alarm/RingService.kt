@@ -53,6 +53,10 @@ class RingService : Service() {
         ServiceCompat.startForeground(this, AlarmNotes.RINGING_ID, AlarmNotes.ringing(this, next),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0)
         alarm = next
+        AlarmStore.nowRinging(this, next)
+        // The notification only fills the screen of a locked phone, and is never seen with notifications off. Android allows this
+        // for the phone's assistant, and drops it otherwise.
+        runCatching { startActivity(RingActivity.intent(this, next)) }
         main.removeCallbacksAndMessages(null)
         if (wake == null) {
             wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "crumpet:alarm")
@@ -141,6 +145,7 @@ class RingService : Service() {
         wake = null
         alarm = null
         current = null
+        AlarmStore.nowRinging(this, null)
         onQuiet?.invoke()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -156,7 +161,7 @@ class RingService : Service() {
         const val SNOOZE = "crumpet.SNOOZE"
         const val SNOOZE_MINUTES = 9
         private const val MOST_SNOOZES = 5
-        private const val LONGEST_MS = 10 * 60_000L
+        const val LONGEST_MS = 10 * 60_000L
         private const val QUIETEST = .5f
         private const val TAG = "RingService"
 
