@@ -54,7 +54,7 @@ import io.github.garemat.crumpet.ui.theme.Muted
 import io.github.garemat.crumpet.ui.theme.SurfaceHigh
 
 /** Something being typed or picked for a note; [note] null = a new one. */
-private data class Asking(val what: String, val note: MemoryNote?)
+private data class Asking(val what: String, val note: MemoryNote?, val hint: String = "")
 
 /** What he knows about the user: a map of topics, or the plain list, with every note there to be put right. */
 @Composable
@@ -97,8 +97,8 @@ fun MemoryScreen(vm: MemoryViewModel = viewModel()) {
         Places(got, place) { place = it }
 
         fun LazyListScope.notes(which: List<MemoryNote>) = items(which, key = { it.id }) { n ->
-            Note(got, n, open == n.id, !busy, onOpen = { open = if (open == n.id) null else n.id }, onAsk = { asking = Asking(it, n) },
-                onForget = { vm.change(n, "forget") }, onUnlink = { vm.change(n, "unlink", "$it") },
+            Note(got, n, open == n.id, !busy, onOpen = { open = if (open == n.id) null else n.id }, onAsk = { what, hint -> asking = Asking(what, n, hint) },
+                onDo = { vm.change(n, it) }, onUnlink = { vm.change(n, "unlink", "$it") },
                 onGo = { other ->
                     open = other.id; words = ""
                     got.sheets.firstOrNull { s -> s.topics.any { !it.opens && it.name in other.topics } }?.let { s ->
@@ -171,7 +171,7 @@ private fun Places(map: MemoryMap, chosen: String?, onChoose: (String?) -> Unit)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Note(
-    map: MemoryMap, n: MemoryNote, open: Boolean, enabled: Boolean, onOpen: () -> Unit, onAsk: (String) -> Unit, onForget: () -> Unit,
+    map: MemoryMap, n: MemoryNote, open: Boolean, enabled: Boolean, onOpen: () -> Unit, onAsk: (String, String) -> Unit, onDo: (String) -> Unit,
     onUnlink: (Int) -> Unit, onGo: (MemoryNote) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Close" else "Change it", onClick = onOpen).padding(vertical = 12.dp)) {
@@ -189,12 +189,18 @@ private fun Note(
                 TextButton(onClick = { onUnlink(other.id) }, enabled = enabled, contentPadding = PaddingValues(0.dp)) { Text("Unlink", color = Muted) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { onAsk("edit") }, enabled = enabled) { Text("Edit", color = Green) }
-                if (!n.private) {
-                    TextButton(onClick = { onAsk("place") }, enabled = enabled) { Text("Move", color = Green) }
-                    TextButton(onClick = { onAsk("topics") }, enabled = enabled) { Text("Topics", color = Green) }
+                if (n.buttons != null) n.buttons.forEach { b ->
+                    TextButton(onClick = { if (b.hint.isEmpty()) onDo(b.action) else onAsk(b.action, b.hint) }, enabled = enabled) {
+                        Text(b.label, color = if (b.hint.isEmpty()) Muted else Green)
+                    }
+                } else {
+                    TextButton(onClick = { onAsk("edit", "") }, enabled = enabled) { Text("Edit", color = Green) }
+                    if (!n.private) {
+                        TextButton(onClick = { onAsk("place", "") }, enabled = enabled) { Text("Move", color = Green) }
+                        TextButton(onClick = { onAsk("topics", "") }, enabled = enabled) { Text("Topics", color = Green) }
+                    }
+                    TextButton(onClick = { onDo("forget") }, enabled = enabled) { Text("Forget", color = Muted) }
                 }
-                TextButton(onClick = onForget, enabled = enabled) { Text("Forget", color = Muted) }
             }
         }
     }
@@ -208,7 +214,7 @@ private fun Move(map: MemoryMap?, n: MemoryNote, onDismiss: () -> Unit, onPick: 
         title = { Text("When should he have this?") },
         text = {
             Column {
-                map?.places?.forEach { p ->
+                map?.places?.filter { it.movable }?.forEach { p ->
                     Row(
                         Modifier.fillMaxWidth().selectable(selected = p.id == n.place) { if (p.id == n.place) onDismiss() else onPick(p.id) }
                             .padding(vertical = 10.dp),
@@ -234,10 +240,10 @@ private fun Write(a: Asking, onDismiss: () -> Unit, onDone: (String) -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(when (a.what) { "edit" -> "Edit"; "topics" -> "Topics"; else -> "Something he should know" }) },
+        title = { Text(when (a.what) { "edit" -> "Edit"; "topics" -> "Topics"; else -> a.hint.ifEmpty { "Something he should know" } }) },
         text = {
             Column {
-                TextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = if (a.what == "topics") 1 else 3, maxLines = 10)
+                TextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = if (a.what == "topics" || a.hint.isNotEmpty()) 1 else 3, maxLines = 10)
                 if (a.what == "topics") Text("With commas between them. Leave it empty and he'll file it himself.", color = Muted, fontSize = 13.sp)
             }
         },

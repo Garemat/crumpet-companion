@@ -166,14 +166,18 @@ data class MemorySheet(
 )
 
 @Serializable
-data class MemoryPlace(val id: String, val label: String, val about: String = "")
+data class MemoryPlace(val id: String, val label: String, val about: String = "", val movable: Boolean = true)
 
-/** [stamp] goes back with a change, so nothing happens if the note has changed since. */
+/** [stamp] goes back with a change, so nothing happens if the note has changed since. [buttons] = what can be done with it, when that isn't the usual. */
 @Serializable
 data class MemoryNote(
     val id: Int, val stamp: String, val text: String, val place: String, val topics: List<String> = emptyList(),
-    val private: Boolean = false, val day: String = "",
+    val private: Boolean = false, val day: String = "", val buttons: List<MemoryButton>? = null,
 )
+
+/** [hint] = ask for some words first, under this. */
+@Serializable
+data class MemoryButton(@SerialName("do") val action: String, val label: String, val hint: String = "")
 
 @Serializable
 data class MemoryLink(val a: Int, val b: Int, val why: String = "")

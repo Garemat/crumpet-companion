@@ -162,7 +162,9 @@ async def transcript_act(request):
 
 NOTES = [dict(id=1, stamp="n1", text="Grows tomatoes on the balcony.", place="recall", topics=["garden", "food"], day=day(0)),
          dict(id=2, stamp="n2", text="Can't stand olives.", place="always", topics=["food"], day=day(0)),
-         dict(id=3, stamp="n3", text="Learning the banjo.", place="recall", topics=["music"], day=day(0))]
+         dict(id=3, stamp="n3", text="Learning the banjo.", place="recall", topics=["music"], day=day(0)),
+         dict(id=1000000004, stamp="n4", text="On Messenger: Captain in Band Practice; Sam Bananas in Quiz Night.", place="people", topics=["Sam"], day=day(0),
+              buttons=[dict(do="who", label="That's someone else", hint="Who is it?"), dict(do="forget", label="Forget")])]
 def sheet(name, *bubbles, up=""):
     return dict(name=name, up=up, width=1000, height=1000, topics=list(bubbles), lines=[dict(a=0, b=1, weight=1)] if len(bubbles) > 1 else [])
 
@@ -180,8 +182,9 @@ def memory(said="", **more):
         said=said, notes=NOTES, sheets=[
             sheet("", bubble("Home", 300, 300, "food", "garden"), bubble("music", 700, 700)),
             sheet("Home", bubble("food", 300, 500), bubble("garden", 700, 500))],
-        links=[dict(a=1, b=2, why="Both about dinner")] if len(NOTES) == 3 else [],
-        places=[dict(id="always", label="Always knows", about="In every conversation."), dict(id="recall", label="Can recall", about="When it matters.")], **more))
+        links=[dict(a=1, b=2, why="Both about dinner")] if len(NOTES) == 4 else [],
+        places=[dict(id="always", label="Always knows", about="In every conversation."), dict(id="recall", label="Can recall", about="When it matters."),
+                dict(id="people", label="From chats", about="Who's who.", movable=False)], **more))
 
 
 async def remember(request):
@@ -193,6 +196,9 @@ async def remember(request):
     note = next(n for n in NOTES if str(n["id"]) == request.match_info["id"])
     if note["stamp"] != act["stamp"]:
         return web.Response(status=400)
+    if act["do"] == "who":
+        note["topics"] = [act["value"]]
+        return memory(f"Got it, that's {act['value']}.")
     if act["do"] == "forget":
         gone.append(note)
         NOTES.remove(note)
