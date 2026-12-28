@@ -29,6 +29,8 @@ object AlarmNotes {
         .setFullScreenIntent(screen(context, alarm), true)
         .setContentIntent(screen(context, alarm))
         .addAction(0, "Stop", service(context, RingService.STOP))
+        // Android lets it be swiped away though it's ongoing, and then the noise went on with nothing left to stop it.
+        .setDeleteIntent(service(context, if (alarm.timer) RingService.STOP else RingService.SNOOZE))
         .apply { if (!alarm.timer) addAction(0, "Snooze", service(context, RingService.SNOOZE)) }
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .build()

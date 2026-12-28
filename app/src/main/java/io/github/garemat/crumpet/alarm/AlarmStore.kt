@@ -63,6 +63,27 @@ object AlarmStore {
         schedule(context, later)
     }
 
+    /** The one making a noise now, for the app, which is another process. [longest]: how long one can go on. */
+    fun ringing(context: Context, longest: Long = RingService.LONGEST_MS + 60_000L): Alarm? = ringingFile(context).let { file ->
+        if (System.currentTimeMillis() - file.lastModified() > longest) null
+        else runCatching { json.decodeFromString<Alarm>(file.readText()) }.getOrNull()
+    }
+
+    fun nowRinging(context: Context, alarm: Alarm?) {
+        val file = ringingFile(context)
+        runCatching { if (alarm == null) file.delete() else file.writeText(json.encodeToString(alarm)) }.onFailure { Log.w(TAG, "can't note what's ringing", it) }
+    }
+
+    private fun ringingFile(context: Context) = File(context.createDeviceProtectedStorageContext().filesDir, "ringing.json")
+
+    /** Any that were snoozed won't come back. Returns whether there were some. */
+    fun forgetSnoozed(context: Context): Boolean {
+        var gone = emptyList<Alarm>()
+        change(context) { have -> gone = have.filter { it.snoozed > 0 }; have - gone.toSet() }
+        gone.forEach { cancel(context, it.key) }
+        return gone.isNotEmpty()
+    }
+
     /** After a restart, an update or a changed clock, when Android has forgotten them. Returns any that should have rung meanwhile. */
     fun again(context: Context): List<Alarm> {
         val now = System.currentTimeMillis()
