@@ -300,6 +300,7 @@ def work_calendar():
     def put(uri, **what):
         bind = [x for k, v in what.items() for x in ("--bind", f"{k}:{'i' if isinstance(v, int) else 's'}:{v}")]
         sh("content", "insert", "--uri", f"'content://com.android.calendar/{uri}?caller_is_syncadapter=true&account_name=work&account_type=LOCAL'", *bind)
+    sh("content", "delete", "--uri", "content://com.android.calendar/calendars", "--where", "\"calendar_displayName='Smoke Office'\"")  # from an earlier run
     put("calendars", name="Work", calendar_displayName="Smoke\\ Office", account_name="work", account_type="LOCAL", ownerAccount="work", calendar_access_level=700, sync_events=1, visible=1)
     row = re.search(r"_id=(\d+), calendar_displayName=Smoke Office", sh("content", "query", "--uri", "content://com.android.calendar/calendars", "--projection", "_id:calendar_displayName"))
     if not check(row, "the pretend work calendar is there"):
@@ -391,7 +392,9 @@ def use_it():
         time.sleep(1)
         check(brain()["discord"] is False, "the Discord switch works")
 
+    check(process() == first, "it's still the same run of the app")
     alarms()
+    first = process()  # Android restarts it when the check takes a permission away
     texts()
     work_calendar()
 
