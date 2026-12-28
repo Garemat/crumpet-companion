@@ -209,7 +209,10 @@ def alarms():
         if check(box := see("In use", 5), "its notification is there"):
             x, y = (box[0] + box[2]) // 2, (box[1] + box[3]) // 2
             sh("input", "swipe", str(x), str(y), str(x + 700), str(y), "120")
-            check(wait_for(lambda: not ringing(), 5), "swiping it away quietens it")
+            # Some versions of Android won't let it go. Then its button has to be there still: never a noise with nothing to stop it.
+            if not wait_for(lambda: not ringing(), 5):
+                tap(see("Stop", 3) or (0, 0, 2, 2))
+            check(wait_for(lambda: not ringing(), 4), "swiping it away quietens it, or leaves the Stop button")
         sh("cmd", "statusbar", "collapse")
     if goes_off("11-app", timer=True):
         launch()
