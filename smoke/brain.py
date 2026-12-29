@@ -56,7 +56,7 @@ async def chat(request):
         dict(role=r, text=t, source="app", ts=day(0, "T08:00:00")) for r, t in HISTORY + dropped]))
     async for msg in ws:
         frame = json.loads(msg.data)
-        if frame["type"] in ("phone", "alarm"):
+        if frame["type"] in ("phone", "alarm", "ringing"):
             seen.setdefault(frame["type"], []).append(frame)
         if frame["type"] == "action_ack" and frame["id"] in answers:
             answers[frame["id"]].set_result(frame["ok"])

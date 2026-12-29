@@ -211,6 +211,9 @@
         <receiver
             android:name=".alarm.AlarmOffReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".alarm.RingNews"
+            android:exported="false" />
         <service
             android:name=".alarm.RingService"
             android:directBootAware="true"

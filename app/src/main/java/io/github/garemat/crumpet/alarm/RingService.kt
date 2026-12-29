@@ -54,6 +54,7 @@ class RingService : Service() {
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0)
         alarm = next
         AlarmStore.nowRinging(this, next)
+        RingNews.tell(this, next)
         // The notification only fills the screen of a locked phone, and is never seen with notifications off. Android allows this
         // for the phone's assistant, and drops it otherwise.
         runCatching { startActivity(RingActivity.intent(this, next)) }
@@ -143,6 +144,7 @@ class RingService : Service() {
         volumeBefore = null
         wake?.takeIf { it.isHeld }?.release()
         wake = null
+        if (alarm != null) RingNews.tell(this, null)
         alarm = null
         current = null
         AlarmStore.nowRinging(this, null)

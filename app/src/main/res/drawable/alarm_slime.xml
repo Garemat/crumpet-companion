@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Him, whole, as he rings: crumpet/character/ in the brain's repo, in its "alarm" state. The empty top is room for the hop (alarm/Hopper.kt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="300dp" android:height="260dp" android:viewportWidth="300" android:viewportHeight="260">
+    <group android:translateX="150" android:translateY="57">
+        <path android:pathData="M116.1 177.7C116 172.8 116 156.1 115.6 147.9C115.2 139.7 114.5 134.6 113.7 128.6C112.9 122.6 111.9 117.3 110.7 112C109.5 106.8 108.1 101.9 106.6 97C105 92.2 103.3 87.6 101.5 83.1C99.6 78.5 97.6 74.1 95.4 69.8C93.2 65.6 90.9 61.3 88.4 57.4C85.9 53.4 83.3 49.4 80.6 45.9C77.8 42.3 74.9 38.9 71.9 36C68.8 33 65.7 30.4 62.4 28.2C59.1 26.1 55.7 24.3 52.1 23C48.6 21.8 45 21 41.2 20.6C37.5 20.2 33.7 20.3 29.6 20.6C25.5 20.9 21.8 21.6 16.9 22.4C11.9 23.2 5.6 24.3 0 25.4C-5.6 26.4 -11.8 27.7 -16.7 28.9C-21.5 30.1 -25 31.3 -28.9 32.6C-32.8 33.9 -36.4 35.2 -39.9 36.6C-43.4 38 -46.8 39.4 -50.1 41C-53.4 42.7 -56.6 44.4 -59.7 46.4C-62.8 48.3 -65.9 50.4 -68.8 52.8C-71.7 55.2 -74.6 57.8 -77.4 60.6C-80.1 63.3 -82.8 66.4 -85.4 69.5C-88 72.7 -90.4 76.1 -92.8 79.6C-95.1 83.2 -97.3 86.9 -99.4 90.8C-101.4 94.6 -103.3 98.6 -105 102.9C-106.7 107.1 -108.3 111.5 -109.6 116.3C-110.9 121 -112.1 125.9 -113 131.5C-113.9 137.1 -114.7 141.8 -115.1 149.7C-115.6 157.6 -115.8 173.9 -115.9 178.7C-120 198 -81.2 200 -46.4 198Q0 203 46.4 198C81.2 200 120 198 116.1 177.7Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="28" android:endX="0" android:endY="198">
+                    <item android:offset="0" android:color="#A5E8C4" />
+                    <item android:offset="0.45" android:color="#5FBF8F" />
+                    <item android:offset="1" android:color="#1C5E41" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:strokeColor="#99FFFFFF" android:strokeWidth="8" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M-40.2 56.1C-52 61.5 -63 69.5 -71.2 79.8" />
+        <path android:fillColor="#04100A" android:pathData="M-53 94a16 31.5 0 1 0 32 0a16 31.5 0 1 0 -32 0ZM27 94a16 31.5 0 1 0 32 0a16 31.5 0 1 0 -32 0Z" />
+        <path android:fillColor="#EAF2EC" android:pathData="M-47 81.4a5 5 0 1 0 10 0a5 5 0 1 0 -10 0ZM33 81.4a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z" />
+    </group>
+</vector>

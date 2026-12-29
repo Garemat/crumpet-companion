@@ -186,11 +186,14 @@ def alarms():
         return
     check(see("Up you get", 6), "it fills the screen")
     shot("ringing")
+    rang = lambda: (brain().get("ringing") or [{}])[-1]
+    check(wait_for(lambda: rang().get("on") and rang()["label"] == "Up you get", 6), "the brain hears it's ringing, for his other faces")
     check(re.search(r"usage=USAGE_ALARM.*state:started|state:started.*usage=USAGE_ALARM", sh("dumpsys", "audio")), "it makes a noise")
     volume = re.search(r"STREAM_ALARM:.*?streamVolume:(\d+)", sh("dumpsys", "audio"), re.S)
     check(volume and int(volume[1]) >= 3, "even with the alarm volume turned down")
     tap(see("Snooze"))
     check(wait_for(lambda: not ringing(), 4), "Snooze quietens it")
+    check(wait_for(lambda: rang().get("on") is False, 4), "and hears it stop")
     check(wait_for(lambda: brain()["phone"][-1]["next"] > at(400), 4), "and it's coming back")
     sh("input", "keyevent", "223")
     do("alarms", query=json.dumps([dict(key="9-timer", at=at(5), label="Rice", timer=True)]))
