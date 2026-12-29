@@ -14,10 +14,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** The app's one microphone loop, shared by everything that wants Crumpet listening: the
- *  background service, the full-screen face and the assistant overlay. It runs while anyone
+ *  background service, the full-screen face, the one over the lock screen and the assistant overlay. It runs while anyone
  *  holds it, so they can't fight over the mic. Main thread only. */
 object Ear {
-    enum class Holder { Background, Face, Assistant }
+    enum class Holder { Background, Face, Assistant, Locked }
 
     private const val MAX_BACKOFF_MS = 60_000L
     private const val HEALTHY_MS = 30_000L       // ran this long = the last failure is history

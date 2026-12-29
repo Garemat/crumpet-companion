@@ -59,7 +59,7 @@ async def chat(request):
         if frame["type"] in ("phone", "alarm", "ringing"):
             seen.setdefault(frame["type"], []).append(frame)
         if frame["type"] == "action_ack" and frame["id"] in answers:
-            answers[frame["id"]].set_result(frame["ok"])
+            answers[frame["id"]].set_result(frame.get("waiting") or frame["ok"])
         if frame.get("text"):
             again = frame["id"] in taken
             if frame["text"].startswith("drop") and not again and frame["id"] not in swallowed:  # the connection dies as it's sent

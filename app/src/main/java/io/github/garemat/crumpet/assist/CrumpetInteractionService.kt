@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
 class CrumpetInteractionService : VoiceInteractionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    /** Called while locked, he only answers aloud. Unlocked before that's over, they should see that he's still listening. */
+    /** Called while locked, he's over the lock screen or only heard. Unlocked before that's over, they should see that he's still listening. */
     private val unlocked = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (Ear.conversing.value && !CrumpetSession.showing) onWakeWord(context)
@@ -99,9 +99,10 @@ class CrumpetInteractionService : VoiceInteractionService() {
         ) == PackageManager.PERMISSION_GRANTED
 
         /** Open the overlay for a wake word already being answered by the [Ear]. Locked or
-         *  screen-off: he just answers aloud. The full-screen face is its own overlay. */
+         *  screen-off: his face, over the lock screen ([LockFace]). The full-screen face is its own overlay. */
         fun onWakeWord(context: Context) {
-            if (Ear.isHeldBy(Ear.Holder.Face) || isLocked(context)) return
+            if (Ear.isHeldBy(Ear.Holder.Face)) return
+            if (isLocked(context)) return LockFace.show(context)
             instance?.showSession(
                 Bundle().apply { putBoolean(EXTRA_WAKE, true) },
                 VoiceInteractionSession.SHOW_WITH_ASSIST or VoiceInteractionSession.SHOW_WITH_SCREENSHOT,

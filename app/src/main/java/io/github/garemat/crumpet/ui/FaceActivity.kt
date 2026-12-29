@@ -8,15 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.drawable.Icon
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
-import android.view.GestureDetector
-import android.view.HapticFeedbackConstants
-import android.view.MotionEvent
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -25,14 +19,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.garemat.crumpet.R
 import io.github.garemat.crumpet.assist.Ear
-import io.github.garemat.crumpet.audio.PcmStreamPlayer
 import io.github.garemat.crumpet.audio.VoiceSession
 import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 enum class Tap { Listen, Stop }
@@ -50,15 +40,9 @@ class FaceActivity : ComponentActivity() {
 
     companion object {
         private const val ACTION_PTT = "io.github.garemat.crumpet.PTT"
-        // The brain's state WS (GATEWAY_WS_PORT default). The face page connects itself
-        // via its ?ws=…&token=… params; auth is the device's GATEWAY_WS_TOKENS entry.
-        private const val STATE_WS_PORT = 8800
-        private const val DOUBLE_TAP_MS = 400L
     }
 
-    private var web: WebView? = null
-    private var lastTap = 0L
-    private var doing: String? = null  // what this phone's face should show
+    private var web: SlimeView? = null
     private var handsFreeJob: kotlinx.coroutines.Job? = null
 
     private val ptt = object : BroadcastReceiver() {
@@ -86,15 +70,7 @@ class FaceActivity : ComponentActivity() {
         }
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val view = WebView(this).apply {
-            settings.javaScriptEnabled = true   // the face IS a JS animation
-            settings.domStorageEnabled = true
-            webViewClient = object : WebViewClient() {  // keep navigation in-view
-                override fun onPageFinished(view: WebView?, url: String?) = showState()
-            }
-            setBackgroundColor(android.graphics.Color.BLACK)
-            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        }
+        val view = SlimeView(this)
         web = view
         val dp = resources.displayMetrics.density
         val words = android.widget.TextView(this).apply {  // what they're saying, as he makes it out
@@ -103,20 +79,9 @@ class FaceActivity : ComponentActivity() {
             gravity = android.view.Gravity.CENTER
             setPadding((32 * dp).toInt(), 0, (32 * dp).toInt(), (48 * dp).toInt())
         }
-        // Clear, and over all of him: the page has nothing to press, and would replace the description with its title.
-        val touch = android.view.View(this).apply {
-            contentDescription = "Crumpet. Tap to talk, or to stop him"
-            setOnClickListener { tapped() }
-        }
-        val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {  // a view alone takes a swipe for a tap
-            override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapUp(e: MotionEvent) = touch.performClick()
-        })
-        @Suppress("ClickableViewAccessibility")  // it does call performClick, by way of the detector
-        touch.setOnTouchListener { _, e -> taps.onTouchEvent(e); true }
         setContentView(android.widget.FrameLayout(this).apply {
             addView(view)
-            addView(touch)
+            addView(touchLayer(context) { tapped() })
             addView(words, android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
         })
         lifecycleScope.launch {
@@ -125,12 +90,7 @@ class FaceActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             val (base, token, _) = Prefs(this@FaceActivity).config()
-            val host = Uri.parse(base).host
-            if (base.isBlank() || host == null) {
-                finish()  // not paired — nothing to show
-                return@launch
-            }
-            view.loadUrl("$base/face?ws=$host:$STATE_WS_PORT/ws&token=$token")
+            if (!view.open(base, token)) finish()  // not paired — nothing to show
         }
 
         applyPipParams(VoiceSession.state.value)
@@ -146,28 +106,7 @@ class FaceActivity : ComponentActivity() {
         if (handsFreeJob != null) return
         Ear.hold(applicationContext, Ear.Holder.Face)
         handsFreeJob = lifecycleScope.launch {
-            // Drive THIS phone's face from its own turn state — instant and accurate, so it
-            // leaves "listening" the moment capture ends instead of waiting on a brain frame
-            // (which lagged behind STT — the "stays listening" the field report flagged).
-            launch {
-                combine(Ear.listening, VoiceSession.state) { listening, st ->
-                    when {
-                        listening -> "listening"
-                        st == VoiceState.Thinking -> "thinking"
-                        st == VoiceState.Speaking -> "speaking"
-                        else -> "idle"
-                    }
-                }.distinctUntilChanged().collect { s -> doing = s; showState() }
-            }
-            launch {
-                // He moves with his real voice, which only this phone hears.
-                VoiceSession.state.collectLatest { st ->
-                    while (st == VoiceState.Speaking) {
-                        PcmStreamPlayer.loudness()?.let { web?.evaluateJavascript("window.crumpetFaceLevel && window.crumpetFaceLevel($it)", null) }
-                        kotlinx.coroutines.delay(33)
-                    }
-                }
-            }
+            launch { web?.follow() }
             launch {
                 Ear.problem.collect { msg ->
                     if (msg != null) android.widget.Toast.makeText(
@@ -181,10 +120,6 @@ class FaceActivity : ComponentActivity() {
     /** Tap him: he listens, without the wake word. Tap while he's busy and he stops: what he was asked still gets its
      *  answer in the chat, it just isn't said. */
     private fun tapped() {
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastTap < DOUBLE_TAP_MS) return  // a double tap would start him and stop him again
-        lastTap = now
-        window.decorView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         val means = onTap(Ear.conversing.value, VoiceSession.state.value)
         android.util.Log.d("VoiceTiming", "tapped: $means")
         when (means) {
@@ -193,11 +128,6 @@ class FaceActivity : ComponentActivity() {
                 if (handsFreeJob != null) Ear.summon()
                 else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
         }
-    }
-
-    /** Told again once the page has loaded: he may already be talking when the face is opened. */
-    private fun showState() {
-        doing?.let { web?.evaluateJavascript("window.crumpetFaceState && window.crumpetFaceState('$it')", null) }
     }
 
     private fun stopHandsFree() {

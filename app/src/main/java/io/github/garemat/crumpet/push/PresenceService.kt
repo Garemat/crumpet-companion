@@ -155,8 +155,8 @@ class PresenceService : Service() {
                                 return@launch
                             }
                             val ok = runCatching { ActionRunner.run(applicationContext, frame) }
-                                .getOrDefault(false)
-                            Net.ackAction(id, ok)
+                                .getOrDefault(Ran.No)
+                            Net.ackAction(id, ok == Ran.Yes, onceUnlocked = ok == Ran.OnceUnlocked)
                         }
                     }
                 }
