@@ -3,9 +3,11 @@ package io.github.garemat.crumpet.assist
 import android.Manifest
 import android.app.KeyguardManager
 import android.app.assist.AssistStructure
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -46,9 +48,22 @@ import kotlinx.coroutines.launch
 class CrumpetInteractionService : VoiceInteractionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** Called while locked, he only answers aloud. Unlocked before that's over, they should see that he's still listening. */
+    private val unlocked = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (Ear.conversing.value && !CrumpetSession.showing) onWakeWord(context)
+        }
+    }
+
     override fun onReady() {
         super.onReady()
         instance = this
+        runCatching { unregisterReceiver(unlocked) }
+        // Exported, or it never comes: the unlock is sent by the lock screen, not by the system itself. Only Android can send either.
+        ContextCompat.registerReceiver(this, unlocked, IntentFilter().apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)  // no lock, or not locked again yet
+        }, ContextCompat.RECEIVER_EXPORTED)
         scope.launch {
             val prefs = Prefs(applicationContext)
             if (prefs.alwaysListen.first() && hasMic(this@CrumpetInteractionService)) {
@@ -66,6 +81,7 @@ class CrumpetInteractionService : VoiceInteractionService() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(unlocked) }
         scope.cancel()
         super.onDestroy()
     }

@@ -19,11 +19,12 @@ class ScreenWatch(private val context: Context) : BroadcastReceiver() {
 
     fun start() {
         if (inUse()) upSince = System.currentTimeMillis()
+        // Exported, or the unlock never comes: the lock screen sends it, not the system itself. Only Android can send any of these.
         ContextCompat.registerReceiver(context, this, IntentFilter().apply {
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
-        }, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }, ContextCompat.RECEIVER_EXPORTED)
     }
 
     fun stop() {
