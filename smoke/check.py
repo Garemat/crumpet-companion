@@ -378,6 +378,8 @@ def use_it():
     # Full screen: a tap on him listens, another stops him.
     if check(see("Full-screen Crumpet", 4), "Chat has a full-screen button"):
         tap(see("Full-screen Crumpet", 4))
+        if got := see("Got it", 4):  # Android explains full screen, once per phone, over the top of him
+            tap(got)
         him = see("Tap to talk", 15)
         if check(him, "he fills the screen"):
             # He never keeps still, which makes reading the screen slow: go by what he sends of what he hears.

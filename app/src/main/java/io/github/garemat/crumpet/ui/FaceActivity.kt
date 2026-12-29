@@ -93,16 +93,8 @@ class FaceActivity : ComponentActivity() {
                 override fun onPageFinished(view: WebView?, url: String?) = showState()
             }
             setBackgroundColor(android.graphics.Color.BLACK)
-            contentDescription = "Crumpet. Tap to talk, or to stop him"
-            setOnClickListener { tapped() }
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
-        // The page has nothing to press, so every touch is ours. A swipe isn't a tap.
-        val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapUp(e: MotionEvent) = view.performClick()
-        })
-        @Suppress("ClickableViewAccessibility")  // it does call performClick, by way of the detector
-        view.setOnTouchListener { _, e -> taps.onTouchEvent(e); true }
         web = view
         val dp = resources.displayMetrics.density
         val words = android.widget.TextView(this).apply {  // what they're saying, as he makes it out
@@ -111,8 +103,20 @@ class FaceActivity : ComponentActivity() {
             gravity = android.view.Gravity.CENTER
             setPadding((32 * dp).toInt(), 0, (32 * dp).toInt(), (48 * dp).toInt())
         }
+        // Clear, and over all of him: the page has nothing to press, and would replace the description with its title.
+        val touch = android.view.View(this).apply {
+            contentDescription = "Crumpet. Tap to talk, or to stop him"
+            setOnClickListener { tapped() }
+        }
+        val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {  // a view alone takes a swipe for a tap
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapUp(e: MotionEvent) = touch.performClick()
+        })
+        @Suppress("ClickableViewAccessibility")  // it does call performClick, by way of the detector
+        touch.setOnTouchListener { _, e -> taps.onTouchEvent(e); true }
         setContentView(android.widget.FrameLayout(this).apply {
             addView(view)
+            addView(touch)
             addView(words, android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
         })
         lifecycleScope.launch {
@@ -180,7 +184,7 @@ class FaceActivity : ComponentActivity() {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastTap < DOUBLE_TAP_MS) return  // a double tap would start him and stop him again
         lastTap = now
-        web?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        window.decorView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         val means = onTap(Ear.conversing.value, VoiceSession.state.value)
         android.util.Log.d("VoiceTiming", "tapped: $means")
         when (means) {
