@@ -2,6 +2,7 @@ package io.github.garemat.crumpet.audio
 
 import android.content.Context
 import io.github.garemat.crumpet.assist.CrumpetInteractionService
+import io.github.garemat.crumpet.assist.LockFace
 import io.github.garemat.crumpet.assist.ScreenShare
 import io.github.garemat.crumpet.assist.TranscribeService
 import io.github.garemat.crumpet.data.Prefs
@@ -29,7 +30,6 @@ enum class VoiceState { Idle, Recording, Thinking, Speaking }
  *  started in one place finishes cleanly wherever the user ends up. App-scoped on
  *  purpose: a voice turn must survive the activity that started it. */
 object VoiceSession {
-    private const val UNLOCK_WAIT_MS = 45_000L  // the brain keeps the question for a minute
     private val recorder = VoiceRecorder()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -265,6 +265,8 @@ object VoiceSession {
     /** He has asked for the phone to be unlocked: say so, and answer as soon as it is. */
     private suspend fun onceUnlocked(app: Context, base: String, tok: String, asked: VoiceResult, id: String, t0: Long) {
         _note.value = "Unlock your phone to continue"
+        LockFace.unlock()  // if he's on screen, he brings up the unlocking himself
+        fun waiting() = CrumpetInteractionService.needsUnlocking(app) && !LockFace.refused
         val tts = asked.ttsId?.let {
             try { withContext(Dispatchers.IO) { Net.fetchTts(base, tok, it) } }
             catch (e: CancellationException) { throw e } catch (_: Exception) { null }
@@ -273,14 +275,14 @@ object VoiceSession {
             _state.value = VoiceState.Speaking
             TtsPlayer.play(app, tts) {}
             var left = wavDurationMs(tts) + 300
-            while (left > 0 && CrumpetInteractionService.needsUnlocking(app)) { delay(100); left -= 100 }
+            while (left > 0 && waiting()) { delay(100); left -= 100 }
         }
         _state.value = VoiceState.Thinking
-        var left = UNLOCK_WAIT_MS
-        while (left > 0 && CrumpetInteractionService.needsUnlocking(app)) { delay(200); left -= 200 }
+        var left = LockFace.WAIT_MS
+        while (left > 0 && waiting()) { delay(200); left -= 200 }
         TtsPlayer.stop()
         _note.value = null
-        val answer = if (left <= 0) null else try {
+        val answer = if (left <= 0 || CrumpetInteractionService.needsUnlocking(app)) null else try {
             Net.voiceUnlocked(base, tok, id)
         } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         if (answer == null || !answer.ok) {

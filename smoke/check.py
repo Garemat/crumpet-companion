@@ -331,6 +331,40 @@ def work_calendar():
         check(see("So he can plan round your meetings") and brain()["busy"][-1] == dict(days=0, busy=[]), "and he forgets it when they stop")
 
 
+def lock_face():
+    """Him over the lock screen. It can't be called by name here, so it's opened as the wake word would."""
+    top = lambda: (re.findall(r"topResumedActivity=.*? (\S+/\S+)", sh("dumpsys", "activity", "activities")) or [""])[0]
+    locked = lambda: "isKeyguardShowing=true" in sh("dumpsys", "window") or "mDreamingLockscreen=true" in sh("dumpsys", "window")
+
+    def called():
+        sh("input", "keyevent", "3")
+        sh("input", "keyevent", "223")
+        time.sleep(1.5)
+        sh("am", "start", "-n", f"{PACKAGE}/io.github.garemat.crumpet.ui.LockFaceActivity")
+        return wait_for(lambda: "LockFace" in top(), 6)
+    sh("locksettings", "set-pin", "1234")
+    try:
+        if not check(called() and locked(), "called while it's locked, he's over the lock screen, and it stays locked"):
+            return
+        check(do("open_app", query="Settings") == "unlock", "an app he's asked for waits for the unlock")
+        time.sleep(1.5)
+        check(".settings/" not in top(), "it isn't opened under the lock")
+        sh("input", "text", "1234")
+        sh("input", "keyevent", "66")
+        check(wait_for(lambda: ".settings/" in top(), 8) and not locked(), "and opens once it's unlocked")
+        check(called() and do("open_app", query="Settings") == "unlock", "asked again")
+        time.sleep(1.5)
+        sh("input", "keyevent", "4")
+        time.sleep(1.5)
+        check(locked() and ".settings/" not in top(), "called off, nothing opens")
+        check(wait_for(lambda: "LockFace" not in top(), 20) and locked(), "and he goes away by himself")
+    finally:
+        sh("locksettings", "clear", "--old", "1234")
+        sh("input", "keyevent", "224")
+        sh("wm", "dismiss-keyguard")
+        launch()
+
+
 def use_it():
     check(not see("isn't responding", 0), "it isn't frozen")
     first = process()
@@ -426,6 +460,7 @@ def use_it():
     first = process()  # Android restarts it when the check takes a permission away
     texts()
     work_calendar()
+    lock_face()
 
     tab("Today")
     tap(scroll_to("steps"))

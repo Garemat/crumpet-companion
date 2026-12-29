@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Process
 import android.view.KeyEvent
 import io.github.garemat.crumpet.assist.CrumpetSession
+import io.github.garemat.crumpet.assist.LockFace
 import io.github.garemat.crumpet.alarm.AlarmNotes
 import io.github.garemat.crumpet.alarm.AlarmStore
 import io.github.garemat.crumpet.alarm.RingService
@@ -21,6 +22,8 @@ import io.github.garemat.crumpet.net.Net
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+enum class Ran { Yes, No, OnceUnlocked }
 
 /** The device-action verb table — the AUTHORITATIVE allowlist (car-mode.md threat model).
  *  The brain only ever sends a verb + plain strings; every URI/intent is built HERE, and
@@ -31,8 +34,13 @@ object ActionRunner {
     /** Returns whether the action actually ran — the honest bit the ack carries.
      *  Suspend because wake_spotify waits on an async service bind; the sync verbs
      *  are unaffected. */
-    suspend fun run(context: Context, frame: InFrame): Boolean = when (frame.verb) {
+    suspend fun run(context: Context, frame: InFrame): Ran = when (frame.verb) {
         "navigate" -> navigate(context, frame.query.orEmpty())
+        "open_app" -> openApp(context, frame.query.orEmpty())
+        else -> if (does(context, frame)) Ran.Yes else Ran.No
+    }
+
+    private suspend fun does(context: Context, frame: InFrame): Boolean = when (frame.verb) {
         "media" -> media(context, frame.control.orEmpty())
         // Zero-payload by design: binds Spotify's App Remote service so its process wakes
         // and registers as a Connect device, then disconnects. No data, no UI, no launch.
@@ -42,15 +50,21 @@ object ActionRunner {
         "volume" -> volume(context, frame.control.orEmpty(), frame.query?.toIntOrNull())
         "torch" -> onOff(frame.control)?.let { torch(context, it) } ?: false
         "quiet" -> onOff(frame.control)?.let { quiet(context, it) } ?: false
-        "open_app" -> openApp(context, frame.query.orEmpty())
         else -> false  // not in the table — refused, acked ok=false
     }
 
-    private fun navigate(ctx: Context, query: String): Boolean {
-        if (query.isBlank()) return false
-        // Android silently DROPS background activity starts (API 29+) — don't ack "ran"
-        // for an intent the OS binned. Visible (incl. the face in PiP) is good enough.
-        if (!appVisible(ctx)) return false
+    /** Now, or if he's on a locked phone, once it has been unlocked: he asks for that himself. Never under the lock, where it can't be seen. */
+    private suspend fun onScreen(ctx: Context, start: () -> Boolean): Ran = withContext(Dispatchers.Main) {
+        when {
+            !ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked -> if (appVisible(ctx) && start()) Ran.Yes else Ran.No
+            LockFace.unlock { start() } -> Ran.OnceUnlocked
+            else -> Ran.No
+        }
+    }
+
+    private suspend fun navigate(ctx: Context, query: String): Ran = if (query.isBlank()) Ran.No else onScreen(ctx) { directions(ctx, query) }
+
+    private fun directions(ctx: Context, query: String): Boolean {
         val q = Uri.encode(query.take(200))
         // Turn-by-turn when a nav app claims google.navigation; geo: covers the rest
         // (Organic Maps, OsmAnd). The query is only ever a place string, never a URI.
@@ -130,16 +144,16 @@ object ActionRunner {
     }
 
     /** An app by the name under its icon: just opened, with nothing passed to it. */
-    private fun openApp(ctx: Context, name: String): Boolean {
-        if (!appVisible(ctx) || ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return false
+    private suspend fun openApp(ctx: Context, name: String): Ran {
         val pm = ctx.packageManager
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .associate { it.loadLabel(pm).toString() to it.activityInfo.packageName }
-        val launch = closest(name, apps.keys)?.let { pm.getLaunchIntentForPackage(apps.getValue(it)) } ?: return false
-        ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        return true
+        val launch = closest(name, apps.keys)?.let { pm.getLaunchIntentForPackage(apps.getValue(it)) } ?: return Ran.No
+        return onScreen(ctx) { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }
     }
 
+    // Android silently DROPS background activity starts (API 29+): don't ack "ran"
+    // for an intent the OS binned. Visible (incl. the face in PiP) is good enough.
     private fun appVisible(ctx: Context): Boolean {
         if (CrumpetSession.showing) return true  // the assistant overlay counts, over any app
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager

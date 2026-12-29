@@ -467,8 +467,9 @@ object Net {
 
     /** Confirm (or refuse) a device action the brain fired — it's waiting on this to tell
      *  the user "on it" vs "your phone didn't pick that up". */
-    fun ackAction(id: String, ok: Boolean) {
-        control.trySend("""{"type":"action_ack","id":"$id","ok":$ok}""")
+    fun ackAction(id: String, ok: Boolean, onceUnlocked: Boolean = false) {
+        val waiting = if (onceUnlocked) ""","waiting":"unlock"""" else ""
+        control.trySend("""{"type":"action_ack","id":"$id","ok":$ok$waiting}""")
     }
 
     /** An alarm was turned off, or back on, here (alarm/AlarmStore). */
