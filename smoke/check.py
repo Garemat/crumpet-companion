@@ -129,6 +129,8 @@ def settings():
 
 def pair():
     settings()
+    if not check(wait_for(lambda: sum(kind.endswith("EditText") for _, kind, _ in screen()) >= 2, 12), "Settings asks where he is"):
+        return
     for n, words in enumerate((f"http://{TUNNEL}:8810", "smoke-token")):
         fields = [box for _, kind, box in screen() if kind.endswith("EditText")]
         tap(fields[n])
