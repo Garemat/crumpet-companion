@@ -75,7 +75,9 @@ object Ear {
     fun isHeldBy(who: Holder) = who in holders
 
     /** Start a conversation now, without the wake word. */
-    fun summon() = loop?.summon() ?: Unit
+    fun summon() {
+        if (!paused) loop?.summon()  // else it would go off by itself once the microphone was free again
+    }
 
     /** End the conversation in progress and go back to waiting for the wake word. */
     fun dismiss() = loop?.dismiss() ?: Unit

@@ -12,6 +12,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
+import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -32,6 +35,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
+enum class Tap { Listen, Stop }
+
+/** What a tap on him means: anything under way stops, otherwise he listens. */
+fun onTap(conversing: Boolean, voice: VoiceState) = if (conversing || voice != VoiceState.Idle) Tap.Stop else Tap.Listen
+
 /** Full-screen Crumpet: a WebView on the brain's own `GET /face` (the SAME animated face
  *  the desk shells use), fed live by the state WS. Leaving the app drops it into native
  *  picture-in-picture — Crumpet floats over Maps/whatever, with a PiP mic action driving
@@ -45,9 +53,11 @@ class FaceActivity : ComponentActivity() {
         // The brain's state WS (GATEWAY_WS_PORT default). The face page connects itself
         // via its ?ws=…&token=… params; auth is the device's GATEWAY_WS_TOKENS entry.
         private const val STATE_WS_PORT = 8800
+        private const val DOUBLE_TAP_MS = 400L
     }
 
     private var web: WebView? = null
+    private var lastTap = 0L
     private var doing: String? = null  // what this phone's face should show
     private var handsFreeJob: kotlinx.coroutines.Job? = null
 
@@ -83,7 +93,16 @@ class FaceActivity : ComponentActivity() {
                 override fun onPageFinished(view: WebView?, url: String?) = showState()
             }
             setBackgroundColor(android.graphics.Color.BLACK)
+            contentDescription = "Crumpet. Tap to talk, or to stop him"
+            setOnClickListener { tapped() }
         }
+        // The page has nothing to press, so every touch is ours. A swipe isn't a tap.
+        val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapUp(e: MotionEvent) = view.performClick()
+        })
+        @Suppress("ClickableViewAccessibility")  // it does call performClick, by way of the detector
+        view.setOnTouchListener { _, e -> taps.onTouchEvent(e); true }
         web = view
         val dp = resources.displayMetrics.density
         val words = android.widget.TextView(this).apply {  // what they're saying, as he makes it out
@@ -152,6 +171,23 @@ class FaceActivity : ComponentActivity() {
                     ).show()
                 }
             }
+        }
+    }
+
+    /** Tap him: he listens, without the wake word. Tap while he's busy and he stops: what he was asked still gets its
+     *  answer in the chat, it just isn't said. */
+    private fun tapped() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastTap < DOUBLE_TAP_MS) return  // a double tap would start him and stop him again
+        lastTap = now
+        web?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        val means = onTap(Ear.conversing.value, VoiceSession.state.value)
+        android.util.Log.d("VoiceTiming", "tapped: $means")
+        when (means) {
+            Tap.Stop -> { Ear.dismiss(); VoiceSession.interrupt() }
+            Tap.Listen ->
+                if (handsFreeJob != null) Ear.summon()
+                else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
         }
     }
 
