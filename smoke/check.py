@@ -496,6 +496,14 @@ def use_it():
     shot("settings-done")
     check(do("quiet", control="on") and sh("settings", "get", "global", "zen_mode").strip() != "0", "he can turn on Do Not Disturb")
     check(do("quiet", control="off") and sh("settings", "get", "global", "zen_mode").strip() == "0", "and off")
+    # Locked and unlocked again. The lock screen sends that itself, and for months the app never heard it.
+    sh("locksettings", "set-disabled", "false")
+    sh("input", "keyevent", "223")
+    if check(wait_for(lambda: brain().get("phone", [{}])[-1].get("on") is False, 6), "he's told the phone was put down"):
+        sh("input", "keyevent", "224")
+        time.sleep(1)
+        sh("wm", "dismiss-keyguard")
+        check(wait_for(lambda: brain()["phone"][-1]["on"] is True, 6), "and that it was picked up and unlocked")
     # A message he's asked about after it was read, and what must never be kept. (Android won't post one for root.)
     def post(tag, who, text):
         sh(f"su shell cmd notification post -S messaging --conversation 'Banjo Club' --message '{who}:{text}' {tag} x")

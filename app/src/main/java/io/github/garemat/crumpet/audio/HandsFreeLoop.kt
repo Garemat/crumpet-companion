@@ -15,11 +15,11 @@ import java.io.ByteArrayOutputStream
 /** The hands-free ear: one mic loop that feeds the on-device wake detector
  *  while Crumpet is idle, and on "hey crumpet" chirps, captures the utterance with
  *  silence endpointing, and hands the WAV to [VoiceSession]. Who may keep it running (and
- *  when) is assist/Ear's business; [onStart] fires as each conversation begins.
+ *  when) is assist/Ear's business; [onStart] fires as each conversation begins, and again if he's called by name during one.
  *  The mic is left alone while he thinks. While he speaks, a conversation listens for the user
  *  talking over him ([TalkOver]); the wake word outside one waits out a short tail first, so his
  *  own voice can't wake him (the satellites' echo guard). */
-class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord: Boolean) -> Unit = {}) {
+class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord: Boolean, again: Boolean) -> Unit = { _, _ -> }) {
 
     companion object {
         private const val SAMPLE_RATE = 16000
@@ -46,6 +46,8 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
     private val talkOver = TalkOver()
     private val clip = WakeClip()
     private val overflow = Overflow()  // on everything read from the microphone, whoever is listening
+    private var calledAgain = false  // the last capture ended with his name
+    private var chirping: MediaPlayer? = null  // held, or it can be cleared away before it's heard
     private var notThem = false  // the last capture was given up: a show, or someone else
     @Volatile private var running = false
 
@@ -166,7 +168,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                     summoned = false
                     dismissed = false
                     _conversing.value = true
-                    onStart(woken)
+                    onStart(woken, false)
                     chirp()
                     try {
                         converse(record, chunk, detector)  // the whole back-and-forth, until silence or "no follow up"
@@ -181,6 +183,8 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
             CaptureEffects.release(effects)
             record.release()
             detector?.close()
+            chirping?.release()
+            chirping = null
             _listening.value = false
         }
     }
@@ -199,10 +203,22 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
     private fun converse(record: AudioRecord, chunk: ShortArray, detector: WakeWordDetector) {
         var misses = 0
         talkOver.newRoom()
+        var called = true
         for (t in 0 until MAX_TURNS) {
             if (!running || dismissed) return
-            val speechWait = if (t == 0) SPEECH_WAIT_MS else FOLLOWUP_WAIT_MS
-            val wav = capture(record, chunk, speechWait, called = t == 0) ?: return  // silence → conversation over
+            val speechWait = if (called) SPEECH_WAIT_MS else FOLLOWUP_WAIT_MS
+            if (!called) detector.reset()
+            val wav = capture(record, chunk, speechWait, called = called, name = detector.takeUnless { called })
+            if (wav == null) {
+                if (!calledAgain) return  // silence → conversation over
+                // They didn't know he was already listening (the phone was locked, say): start over, as they expect.
+                Log.d("VoiceTiming", "called by name while listening")
+                called = true
+                onStart(true, true)
+                chirp()
+                continue
+            }
+            called = false
             VoiceSession.sendWav(context, wav)
             // Wait out the thinking WITHOUT touching the mic; once he speaks, listen for being cut off.
             var waitStart = SystemClock.elapsedRealtime()
@@ -313,10 +329,11 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
      *  [speechWaitMs] (or give up — a false wake / an ended conversation), then stop after a
      *  silence gap, hard-capped. The brain usually says when
      *  they've finished before that ([EndCheck]). Returns WAV, or null when no speech came. With [before], they're
-     *  already talking (over him), and this is how it began; [checking] has heard it already. */
+     *  already talking (over him), and this is how it began; [checking] has heard it already. With [name], hearing his
+     *  name drops what came before it, which wasn't for him, and sets [calledAgain]. */
     private fun capture(
         record: AudioRecord, chunk: ShortArray, speechWaitMs: Long, before: Collection<ShortArray>? = null,
-        called: Boolean = false, checking: EndCheck? = null,
+        called: Boolean = false, checking: EndCheck? = null, name: WakeWordDetector? = null,
     ): ByteArray? {
         _listening.value = true
         val pcm = ByteArrayOutputStream()
@@ -325,11 +342,12 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
         val stopMs = if (before != null) INTERJECT_STOP_MS else SILENCE_STOP_MS
         var loud = 0
         var loudest = 0        // the most in a row
-        var name = called      // the end of "hey Crumpet" is still in the air
+        var naming = called    // the end of "hey Crumpet" is still in the air
         before?.forEach { c -> c.forEach { pcm.write(it.toInt() and 0xFF); pcm.write((it.toInt() shr 8) and 0xFF) } }
         var silentSince = 0L
         val check = checking ?: EndCheck(context, if (called) "&called=1" else "")
         notThem = false
+        calledAgain = false
         var kept = false
         if (checking == null) VoiceSession.hearing("")
         try {
@@ -341,6 +359,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                 val n = record.read(chunk, 0, chunk.size)
                 if (n <= 0) break
                 overflow.clean(chunk, n)
+                if (name != null && n == chunk.size && name.accept(chunk, overflow.active)) { calledAgain = true; return null }
                 var sum = 0L
                 val piece = ByteArray(n * 2)
                 for (i in 0 until n) {
@@ -355,7 +374,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                 // A show, or someone else. Whoever just called him by name does get an answer.
                 if (check.verdict == "nobody" && !called) { notThem = true; return null }
                 val silent = (sum.toFloat() / n) < SILENCE_MEAN_ABS
-                if (name && (silent || pcm.size() > NAME_BYTES)) name = false
+                if (naming && (silent || pcm.size() > NAME_BYTES)) naming = false
                 if (silent) {
                     loud = 0
                     if (heardSpeech) {
@@ -367,7 +386,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                             silentSince = 0L
                         }
                     }
-                } else if (!name) {
+                } else if (!naming) {
                     if (++loud >= SPEECH_CHUNKS) heardSpeech = true
                     loudest = maxOf(loudest, loud)
                     silentSince = 0L
@@ -389,10 +408,10 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
     private fun chirp() {
         runCatching {
             val fd = context.assets.openFd("oww/awake.wav")
-            MediaPlayer().apply {
+            chirping?.release()
+            chirping = MediaPlayer().apply {
                 setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
                 fd.close()
-                setOnCompletionListener { it.release() }
                 prepare()
                 start()
             }

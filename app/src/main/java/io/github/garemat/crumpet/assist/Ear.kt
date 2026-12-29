@@ -85,8 +85,8 @@ object Ear {
         l.start()
     }
 
-    private fun create(app: Context) = HandsFreeLoop(app) { wake ->
-        scope.launch { if (wake) CrumpetInteractionService.onWakeWord(app) }
+    private fun create(app: Context) = HandsFreeLoop(app) { wake, again ->
+        scope.launch { if (wake && !(again && CrumpetSession.showing)) CrumpetInteractionService.onWakeWord(app) }
     }.also { l ->
         scope.launch { l.listening.collect { _listening.value = it } }
         scope.launch { l.conversing.collect { _conversing.value = it } }
