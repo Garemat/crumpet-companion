@@ -77,6 +77,17 @@ object VoiceSession {
     @Volatile
     private var speaking: String? = null
     val replyId: String get() = speaking ?: ""
+
+    /** A reply that comes as one recording, not as he makes it up. */
+    @Volatile
+    private var whole = ""
+
+    /** What he's saying aloud, as far as he's got. */
+    fun saying(): String {
+        val id = speaking ?: return whole
+        val (at, rate) = PcmStreamPlayer.position() ?: return ""
+        return Saying.soFar(Saying.of(id), at, rate)
+    }
     val canTalkOver: Boolean get() = speaking != null && _state.value == VoiceState.Speaking
 
     /** How listening while he talks has been going, for the brain's log: no other way to see it on a real phone. */
@@ -258,6 +269,7 @@ object VoiceSession {
             _state.value = VoiceState.Idle  // reply text still lands via the exchange frame
             return
         }
+        whole = result.reply.orEmpty()
         _state.value = VoiceState.Speaking
         TtsPlayer.play(app, tts) { _state.value = VoiceState.Idle }
         // Watchdog: MediaPlayer's completion callback occasionally doesn't fire (a hung or
@@ -284,6 +296,7 @@ object VoiceSession {
             catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         }
         if (tts != null) {
+            whole = asked.reply.orEmpty()
             _state.value = VoiceState.Speaking
             TtsPlayer.play(app, tts) {}
             var left = wavDurationMs(tts) + 300

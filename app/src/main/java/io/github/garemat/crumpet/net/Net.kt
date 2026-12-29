@@ -1,5 +1,6 @@
 package io.github.garemat.crumpet.net
 
+import io.github.garemat.crumpet.audio.Saying
 import io.github.garemat.crumpet.data.AttachResult
 import io.github.garemat.crumpet.data.BusyBody
 import io.github.garemat.crumpet.data.CalCreateBody
@@ -542,7 +543,10 @@ object Net {
                         for (frame in incoming) {
                             if (frame is Frame.Text) {
                                 runCatching { json.decodeFromString<InFrame>(frame.readText()) }
-                                    .getOrNull()?.let { _frames.emit(if (it.type == "received") arrived(it, prefs) else it) }
+                                    .getOrNull()?.let {
+                                        if (it.type == "live") it.liveId?.let { id -> it.saying?.let { s -> Saying.add(id, s, it.at) } }
+                                        _frames.emit(if (it.type == "received") arrived(it, prefs) else it)
+                                    }
                             }
                         }
                     } finally {

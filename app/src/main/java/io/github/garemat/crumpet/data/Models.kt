@@ -95,6 +95,8 @@ data class InFrame(
     val query: String? = null,                 // action navigate: destination (plain text, never a URI)
     val screen: String? = null,                // push: where tapping it should land (a MainActivity route)
     val control: String? = null,               // action media: play | pause | next | prev
+    val saying: String? = null,                // live: the sentence he says next...
+    val at: Long = 0,                          // ...and the samples of sound before it
     val again: Boolean = false,                // received: he had it already, from before the connection dropped
 ) {
     val pushId: Int? get() = id?.intOrNull                              // push / dismiss frames
