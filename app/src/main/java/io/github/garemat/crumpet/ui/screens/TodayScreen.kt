@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
+import io.github.garemat.crumpet.ui.components.crumpetMood
 import io.github.garemat.crumpet.ui.components.AlarmsCard
 import io.github.garemat.crumpet.ui.components.UpdateRow
 import io.github.garemat.crumpet.ui.inlineMarkdown
@@ -77,9 +78,10 @@ fun TodayScreen(
                 Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM")), color = Muted)
             }
             CrumpetAvatar(
+                crumpetMood(vm),
                 Modifier.size(52.dp).clip(CircleShape).clickable(onClickLabel = "Open settings", onClick = onSettings)
                     .semantics { contentDescription = "Settings" },
-                active = activity != null,
+                private = vm.private.collectAsStateWithLifecycle().value,
             )
         }
 

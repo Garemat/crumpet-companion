@@ -18,6 +18,9 @@ object PcmStreamPlayer {
     private var framesWritten = 0L
     @Volatile private var paused = false
     private val levels = java.util.concurrent.ConcurrentLinkedDeque<Pair<Long, Float>>()  // (first frame, how loud), 80 ms each
+    private val moves = java.util.concurrent.ConcurrentLinkedDeque<Pair<Long, Float>>()   // the same, 25 ms each and 0 to 1: what his face moves by
+    private var top = 0f
+    private val heard = android.media.AudioTimestamp()
 
     private val attrs = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANT)
@@ -35,6 +38,8 @@ object PcmStreamPlayer {
         framesWritten = 0
         paused = false
         levels.clear()
+        moves.clear()
+        top = .02f
         val minBuf = AudioTrack.getMinBufferSize(
             sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
         )
@@ -85,6 +90,32 @@ object PcmStreamPlayer {
             levels.addLast(framesWritten + from to sum / (to - from) / 32768f)
             from = to
         }
+        val short = rate * 25 / 1000
+        for (a in 0 until len / 2 step short) {
+            val b = minOf(a + short, len / 2)
+            var sum = 0.0
+            for (i in a until b) {
+                val s = ((buf[2 * i].toInt() and 0xFF) or (buf[2 * i + 1].toInt() shl 8)) / 32768.0
+                sum += s * s
+            }
+            val loud = kotlin.math.sqrt(sum / (b - a)).toFloat()
+            top = maxOf(loud, top * .998f, .02f)  // his loud words fill the scale; near-silence doesn't
+            moves.addLast(framesWritten + a to Math.pow((loud / top).toDouble(), .8).toFloat())
+        }
+    }
+
+    /** How loud he is at this moment, 0 to 1, for his face to move by. Null when it isn't this that's playing him. */
+    fun loudness(): Float? {
+        val t = track ?: return null
+        if (paused) return 0f
+        // What's coming out of the speaker, not what's been handed over: a car or headphones can be well behind.
+        val now = if (runCatching { t.getTimestamp(heard) }.getOrDefault(false))
+            heard.framePosition + (System.nanoTime() - heard.nanoTime) * t.sampleRate / 1_000_000_000L
+        else runCatching { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrDefault(0L)
+        // Two of his faces may be asking, so leave the last second for the other.
+        while ((moves.peekFirst()?.first ?: Long.MAX_VALUE) < now - t.sampleRate) moves.pollFirst()
+        val at = moves.asSequence().takeWhile { it.first <= now }.lastOrNull() ?: return 0f
+        return if (now - at.first < t.sampleRate / 10) at.second else 0f
     }
 
     /** The loudest he's been in the last half second or so, 0 to 1: what the microphone may be hearing back. */

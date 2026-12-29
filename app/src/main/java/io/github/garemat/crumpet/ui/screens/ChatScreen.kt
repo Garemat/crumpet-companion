@@ -53,6 +53,7 @@ import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.LiveChat
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
+import io.github.garemat.crumpet.ui.components.crumpetMood
 import io.github.garemat.crumpet.ui.inlineMarkdown
 import io.github.garemat.crumpet.ui.theme.Surface
 import io.github.garemat.crumpet.ui.theme.SurfaceHigh
@@ -107,10 +108,7 @@ fun ChatScreen(vm: AppViewModel) {
             Modifier.fillMaxWidth().padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CrumpetAvatar(
-                Modifier.size(40.dp),
-                active = thinking || activity != null || voiceState != VoiceState.Idle,
-            )
+            CrumpetAvatar(crumpetMood(vm), Modifier.size(44.dp), private = vm.private.collectAsStateWithLifecycle().value)
             Spacer(Modifier.width(11.dp))
             Column {
                 Text("Crumpet", style = MaterialTheme.typography.titleLarge, color = Ink)

@@ -1,9 +1,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- status bar: Android only uses the shape, so hat, band gap, brim, head -->
-    <path android:fillColor="#FFFFFF" android:pathData="M7.6,2 h8.8 l-0.3,5 h-8.2 z M7.9,8.2 h8.2 v1.3 h4.4 v2 h-17 v-2 h4.4 z" />
-    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M6,12.7 h12 v2.3 a6,6.5 0 0,1 -12,0 z M8.6,15 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0 M13.2,15 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- status bar: Android only uses the shape -->
+    <group android:translateX="12" android:translateY="0.6" android:scaleX="0.1" android:scaleY="0.112">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M116.1 177.8L115.5 148.1L113.7 128.9L110.6 112.4L106.4 97.5L101.2 83.6L95.1 70.4L88 58.1L80.2 46.9L71.5 37.5L62 30.4L51.8 25.8L41 23.7L29.5 23.5L16.8 24.8L0 26.9L-16.6 29.4L-28.9 32.2L-39.9 35.7L-50.1 40L-59.7 45.5L-68.8 52.4L-77.4 60.6L-85.4 70L-92.8 80.2L-99.4 91.2L-105 103.1L-109.6 116.4L-113 131.5L-115.1 149.7L-115.9 178.7C-120.0 198 -81.2 200 -46.4 198Q0 203 46.4 198C81.2 200 120.0 198 116.1 177.8ZM-53 94a16 32 0 1 0 32 0a16 32 0 1 0 -32 0ZM27 94a16 32 0 1 0 32 0a16 32 0 1 0 -32 0Z" />
+    </group>
 </vector>

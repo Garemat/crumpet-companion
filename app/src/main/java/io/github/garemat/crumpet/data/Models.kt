@@ -82,6 +82,7 @@ data class InFrame(
     // file frames — so it's held as a raw primitive and read through pushId/fileId below.
     val id: JsonPrimitive? = null,
     val messages: List<HistMsg>? = null,
+    val seconds: Int? = null,                  // private: how much longer what's said stays at home (0: it doesn't)
     val phase: String? = null,                 // activity milestone phase (plan/build/review/pr/…)
     val source: String? = null,                // exchange: originating channel (discord/voice:…/app)
     val user: String? = null,                  // exchange: the user side of the completed turn

@@ -2,7 +2,7 @@ package io.github.garemat.crumpet.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Near-black green, with the turtle's own green for buttons and your side of the chat.
+// Near-black green, with his own green for buttons and your side of the chat.
 val Ground = Color(0xFF0D1512)
 val Surface = Color(0xFF17221D)
 val SurfaceHigh = Color(0xFF24322B)

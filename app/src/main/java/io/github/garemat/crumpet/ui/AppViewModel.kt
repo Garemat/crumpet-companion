@@ -92,6 +92,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // — independent of [thinking], which only tracks THIS device's own in-flight message.
     private val _activity = MutableStateFlow<String?>(null)
     val activity = _activity.asStateFlow()
+    // His mask. Only the brain knows where a turn goes, so it's off unless it says otherwise.
+    private val _private = MutableStateFlow(false)
+    val private = _private.asStateFlow()
+    private var privateEnds: kotlinx.coroutines.Job? = null
     private val _syncMsg = MutableStateFlow<String?>(null)
     val syncMsg = _syncMsg.asStateFlow()
 
@@ -126,7 +130,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // If the WS drops mid-task we may miss the clear frame; the brain replays the LIVE
             // banner on reconnect but never re-sends a clear — so drop it ourselves on disconnect.
-            Net.connected.collect { up -> if (!up) _activity.value = null }
+            Net.connected.collect { up -> if (!up) { _activity.value = null; masked(0) } }
         }
         viewModelScope.launch { loadChatCache() }
         refresh()
@@ -408,6 +412,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         pendingReads.clear()
     }
 
+    private fun masked(seconds: Int) {
+        privateEnds?.cancel()
+        _private.value = seconds > 0
+        if (seconds > 0) privateEnds = viewModelScope.launch { kotlinx.coroutines.delay(seconds * 1000L); _private.value = false }
+    }
+
     private suspend fun handleFrame(f: InFrame) {
         when (f.type) {
             "reply" -> f.text?.let { t -> updateChat { it + ChatLine(true, t) } }
@@ -431,6 +441,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             "received" -> f.sentId?.let { id -> updateChat { Outgoing.received(it, id, f.text, f.again) } }
             "state" -> _thinking.value = f.value == "thinking"
+            "private" -> masked(f.seconds ?: 0)
             "activity" -> _activity.value = f.text?.takeIf { it.isNotBlank() }  // null/blank clears
             "live" -> f.liveId?.let { id -> updateChat { lines -> LiveChat.add(lines, id, f.user, f.reply, f.source) } }
             // A turn finished on ANOTHER channel (Discord/voice/another device) — append it live

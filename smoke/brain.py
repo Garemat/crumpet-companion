@@ -74,6 +74,8 @@ async def chat(request):
                 continue
             taken.add(frame["id"])
             seen["messages"].append(frame["text"])
+            if frame["text"].startswith("privately"):
+                await ws.send_json(dict(type="private", seconds=600))
             await ws.send_json(dict(type="reply", text="Heard you: " + frame["text"]))
             if frame["text"] == "talk":  # as if by voice: it shows up while it's happening
                 await ws.send_json(dict(type="live", id="t1", source="app-voice", user="is it raining"))
