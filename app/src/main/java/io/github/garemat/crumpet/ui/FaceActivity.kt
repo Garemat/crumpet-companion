@@ -44,6 +44,7 @@ class FaceActivity : ComponentActivity() {
 
     private var web: SlimeView? = null
     private var handsFreeJob: kotlinx.coroutines.Job? = null
+    private val small = kotlinx.coroutines.flow.MutableStateFlow(false)  // the little floating window: no room for words
 
     private val ptt = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -72,20 +73,14 @@ class FaceActivity : ComponentActivity() {
 
         val view = SlimeView(this)
         web = view
-        val dp = resources.displayMetrics.density
-        val words = android.widget.TextView(this).apply {  // what they're saying, as he makes it out
-            setTextColor(android.graphics.Color.parseColor("#EAF2EC"))
-            textSize = 20f
-            gravity = android.view.Gravity.CENTER
-            setPadding((32 * dp).toInt(), 0, (32 * dp).toInt(), (48 * dp).toInt())
-        }
+        val words = FaceWords(this)
         setContentView(android.widget.FrameLayout(this).apply {
             addView(view)
             addView(touchLayer(context) { tapped() })
-            addView(words, android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
+            addView(words)
         })
         lifecycleScope.launch {
-            VoiceSession.hearing.collect { words.text = if (isInPictureInPictureMode) "" else LiveChat.tail(it) }
+            words.follow(small)
         }
 
         lifecycleScope.launch {
@@ -168,7 +163,21 @@ class FaceActivity : ComponentActivity() {
         else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
     }
 
+    /** Left full screen, by any way out: he finishes what he's saying, but whatever's said next isn't for him. His name still
+     *  wakes him, in the little window or if he listens in the background. */
+    private fun left() {
+        if (Ear.conversing.value) Ear.dismiss()
+        if (VoiceSession.state.value == VoiceState.Recording) VoiceSession.interrupt()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        small.value = isInPictureInPictureMode
+        if (isInPictureInPictureMode) left()
+    }
+
     override fun onStop() {
+        if (!isChangingConfigurations) left()
         Net.engaged(false)
         stopHandsFree()
         super.onStop()

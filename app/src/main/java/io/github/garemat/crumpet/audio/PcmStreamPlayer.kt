@@ -108,14 +108,22 @@ object PcmStreamPlayer {
     fun loudness(): Float? {
         val t = track ?: return null
         if (paused) return 0f
-        // What's coming out of the speaker, not what's been handed over: a car or headphones can be well behind.
-        val now = if (runCatching { t.getTimestamp(heard) }.getOrDefault(false))
-            heard.framePosition + (System.nanoTime() - heard.nanoTime) * t.sampleRate / 1_000_000_000L
-        else runCatching { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrDefault(0L)
+        val now = heardOf(t)
         // Two of his faces may be asking, so leave the last second for the other.
         while ((moves.peekFirst()?.first ?: Long.MAX_VALUE) < now - t.sampleRate) moves.pollFirst()
         val at = moves.asSequence().takeWhile { it.first <= now }.lastOrNull() ?: return 0f
         return if (now - at.first < t.sampleRate / 10) at.second else 0f
+    }
+
+    /** The sample being heard at this moment, and how many there are in a second. Null when it isn't this that's playing him. */
+    fun position(): Pair<Long, Int>? = track?.let { heardOf(it) to it.sampleRate }
+
+    @Synchronized
+    private fun heardOf(t: AudioTrack): Long {
+        // What's coming out of the speaker, not what's been handed over: a car or headphones can be well behind.
+        return if (!paused && runCatching { t.getTimestamp(heard) }.getOrDefault(false))
+            heard.framePosition + (System.nanoTime() - heard.nanoTime) * t.sampleRate / 1_000_000_000L
+        else runCatching { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrDefault(0L)
     }
 
     /** The loudest he's been in the last half second or so, 0 to 1: what the microphone may be hearing back. */

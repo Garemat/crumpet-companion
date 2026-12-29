@@ -331,6 +331,15 @@ def work_calendar():
         check(see("So he can plan round your meetings") and brain()["busy"][-1] == dict(days=0, busy=[]), "and he forgets it when they stop")
 
 
+def words_below():
+    """Whether there's writing under him. The screen can't be read as text while it changes, so this looks for the light of it."""
+    raw = adb("exec-out", "screencap", binary=True)
+    wide, tall = int.from_bytes(raw[:4], "little"), int.from_bytes(raw[4:8], "little")
+    pixels = raw[len(raw) - wide * tall * 4:]
+    strip = pixels[int(tall * .8) * wide * 4:int(tall * .95) * wide * 4]
+    return sum(r > 180 and g > 180 and b > 180 for r, g, b in zip(strip[::4], strip[1::4], strip[2::4])) > 200
+
+
 def lock_face():
     """Him over the lock screen. It can't be called by name here, so it's opened as the wake word would."""
     top = lambda: (re.findall(r"topResumedActivity=.*? (\S+/\S+)", sh("dumpsys", "activity", "activities")) or [""])[0]
@@ -346,9 +355,12 @@ def lock_face():
     try:
         if not check(called() and locked(), "called while it's locked, he's over the lock screen, and it stays locked"):
             return
-        tap(see("Tap to talk", 6))
-        check(see("put the kettle on", 14), "what he hears is there to check, on a locked phone")
-        check(wait_for(lambda: not see("put the kettle on", 0), 15), "and it doesn't stay there")
+        him = see("Tap to talk", 10)
+        check(not words_below(), "there's nothing to read on him")
+        tap(him)
+        check(wait_for(words_below, 8), "what he hears is there to check, on a locked phone")
+        shot("locked-hearing")
+        check(wait_for(lambda: not words_below(), 15), "and it doesn't stay there")
         if "LockFace" not in top():
             called()
         check(do("open_app", query="Settings") == "unlock", "an app he's asked for waits for the unlock")
@@ -436,6 +448,20 @@ def use_it():
             before = hears()
             time.sleep(2)
             check(hears() == before, "and another stops him")
+            tap(him)
+            check(wait_for(lambda: hears() > before, 5), "he listens again")
+            sh("input", "keyevent", "3")
+            time.sleep(1.5)
+            before = hears()
+            time.sleep(2)
+            check(hears() == before, "leaving full screen stops him listening")
+            # He's in the little window now, on top of everything: put it away.
+            floating = re.search(r"taskId=(\d+):[^\n]*FaceActivity", sh("am", "stack", "list"))
+            if check(floating, "he carries on in the little window"):
+                sh("am", "stack", "remove", floating[1])
+            launch()
+            tap(see("Full-screen Crumpet", 8))
+            see("Tap to talk", 10)
         sh("input", "keyevent", "4")
         check(see("Full-screen Crumpet", 8), "and back leads to the chat")
 
