@@ -346,6 +346,11 @@ def lock_face():
     try:
         if not check(called() and locked(), "called while it's locked, he's over the lock screen, and it stays locked"):
             return
+        tap(see("Tap to talk", 6))
+        check(see("put the kettle on", 14), "what he hears is there to check, on a locked phone")
+        check(wait_for(lambda: not see("put the kettle on", 0), 15), "and it doesn't stay there")
+        if "LockFace" not in top():
+            called()
         check(do("open_app", query="Settings") == "unlock", "an app he's asked for waits for the unlock")
         time.sleep(1.5)
         check(".settings/" not in top(), "it isn't opened under the lock")

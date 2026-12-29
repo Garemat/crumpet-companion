@@ -48,7 +48,14 @@ object VoiceSession {
     /** What the user is saying, as the brain makes it out; it firms up as they go on. "" once he's answering. */
     private val _hearing = MutableStateFlow("")
     val hearing = _hearing.asStateFlow()
-    fun hearing(words: String) { _hearing.value = words }
+    fun hearing(words: String) {
+        if (words.isNotEmpty()) _heard.value = ""
+        _hearing.value = words
+    }
+
+    /** What the brain took them to have said, once they've finished: the words he's answering. */
+    private val _heard = MutableStateFlow("")
+    val heard = _heard.asStateFlow()
 
     /** Only for the words while recording by tap: the user says when it's over. */
     private var dictation: EndCheck? = null
@@ -105,6 +112,7 @@ object VoiceSession {
      *  Safe from any thread/state. */
     fun interrupt() {
         turnJob?.cancel()
+        _heard.value = ""
         turnJob = null
         speaking = null
         if (_state.value == VoiceState.Recording) recorder.stop()  // drop the capture — mic off
@@ -179,9 +187,13 @@ object VoiceSession {
             r.needScreen?.let { id ->
                 Net.voiceScreen(base, tok, id, ScreenShare.jpeg() ?: error("the screenshot is gone"))
             } ?: r
-        }.also { hearing("") }
+        }.also {
+            hearing("")
+            if (it.ok) _heard.value = it.heard  // not what it turned away: that may be someone else
+        }
 
     private suspend fun turn(app: Context, wav: ByteArray) {
+        _heard.value = ""
         _state.value = VoiceState.Thinking
         val (base, tok, _) = Prefs(app).config()
         // Client-side timing (pairs with the brain's stage log) — the gap the field report

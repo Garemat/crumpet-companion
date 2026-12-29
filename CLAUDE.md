@@ -95,8 +95,8 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
   `GATEWAY_WS_TOKENS` (reuse the chat token value so the app keeps one stored token). Leaving
   the app auto-enters picture-in-picture (mic RemoteAction included); tap to expand. Full screen, a tap on him makes him listen,
   or stops him if he's busy (`onTap`).
-- Called while locked: `assist/LockFace.kt` puts `ui/LockFaceActivity.kt` over the lock screen (`?quiet=1`: anyone can see it, so never the user's
-  words on it), unless the phone is covered or face down. It never opens anything under the lock: `LockFace.unlock { … }` brings up Android's own
+- Called while locked: `assist/LockFace.kt` puts `ui/LockFaceActivity.kt` over the lock screen (`?quiet=1`: anyone can see it, so the only
+  words are what he hears them say, gone once he's answering), unless the phone is covered or face down. It never opens anything under the lock: `LockFace.unlock { … }` brings up Android's own
   unlocking and does the rest after it, or forgets it. The brain is told `waiting: "unlock"` and says so.
 - Engaged: the face's onStart/onStop sends `{"type":"engaged","active":bool}` — full-screen/PiP
   parks the brain's workshop for snappy turns (session-scoped on the brain; `Net` re-asserts the
