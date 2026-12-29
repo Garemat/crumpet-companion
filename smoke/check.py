@@ -603,8 +603,13 @@ def use_it():
         box = see("Check for updates")
         if check(box, "Settings reaches Check for updates"):
             tap(box)
-    check(see("up to date", 15) or see("Couldn't reach GitHub", 0) or see("is ready", 0), "checking for updates says what it found, right there")
+    # A release that comes out just then turns the button into "Update" under the finger, and Android asks about installing it.
+    offered = "want to update this app"
+    check(see("up to date", 15) or see("Couldn't reach GitHub", 0) or see("is ready", 0) or see(offered, 0),
+          "checking for updates says what it found, right there")
     shot("update")
+    if see(offered, 0):
+        sh("input", "keyevent", "4")
 
     box = scroll_to("Open his apps")
     if check(box, "Settings reaches his web apps"):
