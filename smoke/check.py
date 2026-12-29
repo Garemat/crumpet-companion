@@ -375,6 +375,25 @@ def use_it():
         tap(see("Stop and send", 4))
         check(see("Talk to Crumpet", 8) and not see("put the kettle on and tell", 0), "and go once he's answered")
     shot("chat")
+    # Full screen: a tap on him listens, another stops him.
+    if check(see("Full-screen Crumpet", 4), "Chat has a full-screen button"):
+        tap(see("Full-screen Crumpet", 4))
+        him = see("Tap to talk", 15)
+        if check(him, "he fills the screen"):
+            # He never keeps still, which makes reading the screen slow: go by what he sends of what he hears.
+            hears = lambda: brain().get("pieces", 0)
+            time.sleep(1)
+            before = hears()
+            tap(him)
+            check(wait_for(lambda: hears() > before, 5), "a tap on him starts him listening")
+            shot("face-listening")
+            tap(him)
+            time.sleep(1)
+            before = hears()
+            time.sleep(2)
+            check(hears() == before, "and another stops him")
+        sh("input", "keyevent", "4")
+        check(see("Full-screen Crumpet", 8), "and back leads to the chat")
 
     tab("Today")
     tap(see("Dentist"))

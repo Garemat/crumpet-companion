@@ -93,7 +93,8 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
   animated face the desk shells use), state-fed by the gateway WS on port 8800 via the page's
   `?ws=host:8800/ws&token=…` params — the phone needs its own entry in the brain's
   `GATEWAY_WS_TOKENS` (reuse the chat token value so the app keeps one stored token). Leaving
-  the app auto-enters picture-in-picture (mic RemoteAction included); tap to expand.
+  the app auto-enters picture-in-picture (mic RemoteAction included); tap to expand. Full screen, a tap on him makes him listen,
+  or stops him if he's busy (`onTap`).
 - Engaged: the face's onStart/onStop sends `{"type":"engaged","active":bool}` — full-screen/PiP
   parks the brain's workshop for snappy turns (session-scoped on the brain; `Net` re-asserts the
   flag on reconnect). Engagement, not location — never wire this to presence/geofencing.
