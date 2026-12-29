@@ -22,10 +22,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.garemat.crumpet.R
 import io.github.garemat.crumpet.assist.Ear
+import io.github.garemat.crumpet.audio.PcmStreamPlayer
 import io.github.garemat.crumpet.audio.VoiceSession
 import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -46,6 +48,7 @@ class FaceActivity : ComponentActivity() {
     }
 
     private var web: WebView? = null
+    private var doing: String? = null  // what this phone's face should show
     private var handsFreeJob: kotlinx.coroutines.Job? = null
 
     private val ptt = object : BroadcastReceiver() {
@@ -76,7 +79,9 @@ class FaceActivity : ComponentActivity() {
         val view = WebView(this).apply {
             settings.javaScriptEnabled = true   // the face IS a JS animation
             settings.domStorageEnabled = true
-            webViewClient = WebViewClient()     // keep navigation in-view
+            webViewClient = object : WebViewClient() {  // keep navigation in-view
+                override fun onPageFinished(view: WebView?, url: String?) = showState()
+            }
             setBackgroundColor(android.graphics.Color.BLACK)
         }
         web = view
@@ -129,10 +134,15 @@ class FaceActivity : ComponentActivity() {
                         st == VoiceState.Speaking -> "speaking"
                         else -> "idle"
                     }
-                }.distinctUntilChanged().collect { s ->
-                    web?.evaluateJavascript(
-                        "window.crumpetFaceState && window.crumpetFaceState('$s')", null,
-                    )
+                }.distinctUntilChanged().collect { s -> doing = s; showState() }
+            }
+            launch {
+                // He moves with his real voice, which only this phone hears.
+                VoiceSession.state.collectLatest { st ->
+                    while (st == VoiceState.Speaking) {
+                        PcmStreamPlayer.loudness()?.let { web?.evaluateJavascript("window.crumpetFaceLevel && window.crumpetFaceLevel($it)", null) }
+                        kotlinx.coroutines.delay(33)
+                    }
                 }
             }
             launch {
@@ -143,6 +153,11 @@ class FaceActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Told again once the page has loaded: he may already be talking when the face is opened. */
+    private fun showState() {
+        doing?.let { web?.evaluateJavascript("window.crumpetFaceState && window.crumpetFaceState('$it')", null) }
     }
 
     private fun stopHandsFree() {

@@ -1,21 +1,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- the turtle from ui/components/CrumpetAvatar.kt; the middle 72 of 108 always shows -->
-    <group android:scaleX="0.36" android:scaleY="0.36" android:translateX="10.8" android:translateY="20">
-        <path android:fillColor="#2B7A55" android:pathData="M22 270V200C22 128 62 92 120 92s98 36 98 108V270z" />
-        <path android:fillColor="#8FCF6A" android:pathData="M68 128c0-34 22-56 52-56s52 22 52 56-20 56-52 56-52-22-52-56z" />
-        <path android:fillColor="#6DB255" android:pathData="M120 184c32 0 52-22 52-56 0-20-8-36-20-46 4 50-12 86-54 98 7 3 14 4 22 4z" />
-        <path android:fillColor="#FFFFFF" android:pathData="M86,120 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0" />
-        <path android:fillColor="#050807" android:pathData="M95.5,122 a6.5,6.5 0 1,0 13.0,0 a6.5,6.5 0 1,0 -13.0,0" />
-        <path android:fillColor="#FFFFFF" android:pathData="M128,120 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0" />
-        <path android:fillColor="#050807" android:pathData="M137.5,122 a6.5,6.5 0 1,0 13.0,0 a6.5,6.5 0 1,0 -13.0,0" />
-        <path android:strokeColor="#1C5E41" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M86 104h26M128 102l26-4" />
-        <path android:strokeColor="#1C5E41" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M106 152c10 7 22 7 34-2" />
-        <path android:fillColor="#050807" android:pathData="M84 76l-4-58c24-8 56-8 80 0l-4 58z" />
-        <path android:fillColor="#FF7355" android:pathData="M83 56h74l-1.5 18h-71z" />
-        <path android:fillColor="#050807" android:pathData="M54,78 a66,11 0 1,0 132,0 a66,11 0 1,0 -132,0" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Crumpet peeking over the edge: the outline is from crumpet/character/ in the brain's repo. The middle 72 of 108 always shows. -->
+    <group android:translateX="54" android:translateY="31.5" android:scaleX="0.315" android:scaleY="0.315">
+        <path android:pathData="M116.1 177.8L115.5 148.1L113.7 128.9L110.6 112.4L106.4 97.5L101.2 83.6L95.1 70.4L88 58.1L80.2 46.9L71.5 37.5L62 30.4L51.8 25.8L41 23.7L29.5 23.5L16.8 24.8L0 26.9L-16.6 29.4L-28.9 32.2L-39.9 35.7L-50.1 40L-59.7 45.5L-68.8 52.4L-77.4 60.6L-85.4 70L-92.8 80.2L-99.4 91.2L-105 103.1L-109.6 116.4L-113 131.5L-115.1 149.7L-115.9 178.7L-118 270L118 270Z">
+            <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="23" android:endX="0" android:endY="202"><item android:offset="0" android:color="#A5E8C4" /><item android:offset="0.45" android:color="#5FBF8F" /><item android:offset="1" android:color="#1C5E41" /></gradient></aapt:attr>
+        </path>
+        <path android:strokeColor="#99FFFFFF" android:strokeWidth="9" android:strokeLineCap="round" android:pathData="M-82 96C-76 74 -64 58 -46 48" />
+        <path android:fillColor="#04100A" android:pathData="M-53 94a16 32 0 1 0 32 0a16 32 0 1 0 -32 0ZM27 94a16 32 0 1 0 32 0a16 32 0 1 0 -32 0Z" />
+        <path android:fillColor="#EAF2EC" android:pathData="M-47.5 81a5.5 5.5 0 1 0 11.0 0a5.5 5.5 0 1 0 -11.0 0ZM32.5 81a5.5 5.5 0 1 0 11.0 0a5.5 5.5 0 1 0 -11.0 0Z" />
     </group>
 </vector>

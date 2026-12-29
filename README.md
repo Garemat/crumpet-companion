@@ -19,7 +19,7 @@ feeds it to Crumpet's brain, is a native **chat** face, and surfaces Crumpet's p
   `GET/POST/DELETE /calendar…` endpoints when the VPN's reachable (idempotent by client uid).
   Radicale via the brain is the single source of truth — no DAVx5, no system-calendar access.
 
-Design: a warm "cozy-dapper" theme (espresso + brass + jade, Fraunces × Hanken) — the dapper turtle.
+Design: near-black green with his own green for buttons (Gabarito × Figtree). He's a small green slime.
 
 ## Stack
 Kotlin · Jetpack Compose (Material 3) · Health Connect SDK · Ktor (HTTP + WebSockets) · WorkManager ·
@@ -44,7 +44,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - `sync/SyncWorker.kt` — periodic Health Connect → brain sync (watermark + dedup).
 - `sync/CalendarSync.kt` — calendar outbox drain + cache-window refresh (offline-first).
 - `push/PresenceService.kt` — foreground connection → notifications.
-- `ui/` — Compose theme, the turtle avatar, and the Home / Calendar / Chat / Health / Setup screens.
+- `ui/` — Compose theme, his avatar, and the Home / Calendar / Chat / Health / Setup screens.
 
 Brain side (in the Crumpet repo): `crumpet/gateway/chat_ws.py` (`/health/ingest` + `push()`),
 `crumpet/core/health_ingest.py`. See `docs/backlog/phone-companion.md` there.
