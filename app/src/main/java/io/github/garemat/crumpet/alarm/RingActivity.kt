@@ -68,11 +68,12 @@ class RingActivity : Activity() {
             setOnClickListener { tell(action) }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(84)).apply { topMargin = px(16) })
 
-        gap(1f)
+        // He gets what room is left, so on a small screen it's him that shrinks and never the buttons.
+        runCatching { column.addView(Hopper(this), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 2.2f)) }.onFailure { gap(1f) }
         column.addView(TextClock(this).apply { textSize = 84f; setTextColor(ink); gravity = Gravity.CENTER })
         text(alarm.label.ifBlank { "Alarm" }, 26f, ink)
         if (alarm.why.isNotBlank()) text(alarm.why.replaceFirstChar { it.uppercase() }, 16f, getColor(R.color.alarm_muted))
-        gap(1.4f)
+        gap(1f)
         if (!alarm.timer) button("Snooze ${RingService.SNOOZE_MINUTES} minutes", getColor(R.color.alarm_button), ink, RingService.SNOOZE)
         button("Stop", getColor(R.color.alarm_stop), getColor(R.color.ground), RingService.STOP)
         setContentView(column)

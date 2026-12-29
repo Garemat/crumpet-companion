@@ -64,6 +64,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.coroutines.coroutineContext
 import kotlin.math.min
 
@@ -472,6 +474,11 @@ object Net {
     /** An alarm was turned off, or back on, here (alarm/AlarmStore). */
     fun alarm(key: String, on: Boolean) {
         control.trySend("""{"type":"alarm","key":"$key","on":$on}""")
+    }
+
+    /** alarm/RingNews. [at] lets the brain tell news from something that has long stopped. */
+    fun ringing(on: Boolean, at: Long, label: String) {
+        control.trySend(buildJsonObject { put("type", "ringing"); put("on", on); put("at", at); put("label", label) }.toString())
     }
 
     /** push/ScreenWatch. Not worth keeping for later: it's told again on connecting. */
