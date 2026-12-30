@@ -1,5 +1,6 @@
 package io.github.garemat.crumpet.ui
 
+import android.content.Intent
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -277,9 +278,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** One-time Spotify App Remote approval (Setup screen) — after this, the brain's
      *  wake_spotify action can wake Spotify silently in the background. */
-    fun connectSpotify() = viewModelScope.launch {
+    fun connectSpotify(resultCode: Int, data: Intent?) = viewModelScope.launch {
         _spotifyMsg.value = "Connecting to Spotify…"
-        val err = SpotifyWake.connect(getApplication(), showAuth = true)
+        val err = SpotifyWake.refusal(resultCode, data) ?: SpotifyWake.connect(getApplication(), waitMs = 15_000)
         _spotifyMsg.value = err
             ?: "Connected."
         if (err == null) prefs.setSpotifyConnected()

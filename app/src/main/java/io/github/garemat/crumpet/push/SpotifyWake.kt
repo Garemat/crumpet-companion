@@ -1,12 +1,17 @@
 package io.github.garemat.crumpet.push
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import com.spotify.android.appremote.api.ConnectionParams
 import com.spotify.android.appremote.api.Connector
 import com.spotify.android.appremote.api.SpotifyAppRemote
 import com.spotify.android.appremote.api.error.CouldNotFindSpotifyApp
 import com.spotify.android.appremote.api.error.NotLoggedInException
 import com.spotify.android.appremote.api.error.UserNotAuthorizedException
+import com.spotify.sdk.android.auth.AuthorizationClient
+import com.spotify.sdk.android.auth.AuthorizationRequest
+import com.spotify.sdk.android.auth.AuthorizationResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -28,18 +33,34 @@ object SpotifyWake {
 
     /** Background wake for the wake_spotify action: never shows auth UI, quick timeout so
      *  the honest ack beats the brain's 8s window. */
-    suspend fun wake(context: Context): Boolean = connect(context, showAuth = false) == null
+    suspend fun wake(context: Context): Boolean = connect(context) == null
 
-    /** One-time setup from the Setup screen: lets Spotify show its approval view.
-     *  Returns null on success, else a short message for the UI. */
-    suspend fun connect(context: Context, showAuth: Boolean): String? =
+    /** One-time setup from the Settings screen: Spotify's own page asking them to approve this app, for a result. App Remote can
+     *  ask by itself (showAuthView), but from Spotify's background service, and newer Androids never let that appear. */
+    fun approval(activity: Activity): Intent = AuthorizationClient.createLoginActivityIntent(
+        activity,
+        AuthorizationRequest.Builder(CLIENT_ID, AuthorizationResponse.Type.CODE, REDIRECT_URI).setScopes(arrayOf("app-remote-control")).build(),
+    )
+
+    /** What came of [approval]: null if they said yes. The code that comes with a yes isn't used: the yes itself is what counts. */
+    fun refusal(resultCode: Int, data: Intent?): String? {
+        val said = AuthorizationClient.getResponse(resultCode, data)
+        return when (said.type) {
+            AuthorizationResponse.Type.CODE, AuthorizationResponse.Type.TOKEN -> null
+            AuthorizationResponse.Type.ERROR -> "Spotify said no: ${said.error}"
+            else -> "Spotify wasn't approved. Tap to try again."
+        }
+    }
+
+    /** Returns null on success, else a short message for the UI. */
+    suspend fun connect(context: Context, waitMs: Long = 6_000): String? =
         // App Remote wants the main thread; the caller may be on IO (PresenceService).
         withContext(Dispatchers.Main) {
-            withTimeoutOrNull(if (showAuth) 60_000 else 6_000) {
+            withTimeoutOrNull(waitMs) {
                 suspendCancellableCoroutine { cont ->
                     val params = ConnectionParams.Builder(CLIENT_ID)
                         .setRedirectUri(REDIRECT_URI)
-                        .showAuthView(showAuth)
+                        .showAuthView(false)
                         .build()
                     SpotifyAppRemote.connect(context, params, object : Connector.ConnectionListener {
                         override fun onConnected(remote: SpotifyAppRemote) {
@@ -60,7 +81,7 @@ object SpotifyWake {
         is CouldNotFindSpotifyApp -> "Spotify isn't installed on this phone"
         is NotLoggedInException -> "Open Spotify and log in first"
         is UserNotAuthorizedException ->
-            "Crumpet needs approval in Spotify — tap Connect and approve the dialog"
+            "Spotify hasn't approved Crumpet yet. Tap to try again."
         else -> e.message ?: e.javaClass.simpleName
     }
 }

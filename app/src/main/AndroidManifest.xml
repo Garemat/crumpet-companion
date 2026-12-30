@@ -250,5 +250,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- Where a browser hands back Spotify's answer to the one-time approval, if its app isn't the one asking (push/SpotifyWake). -->
+        <activity
+            android:name="com.spotify.sdk.android.auth.browser.RedirectUriReceiverActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="crumpet" android:host="spotify" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

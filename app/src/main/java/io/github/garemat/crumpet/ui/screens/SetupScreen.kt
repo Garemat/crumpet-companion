@@ -1,5 +1,9 @@
 package io.github.garemat.crumpet.ui.screens
 
+import io.github.garemat.crumpet.push.SpotifyWake
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +55,8 @@ import io.github.garemat.crumpet.ui.theme.OnBright
 fun SetupScreen(vm: AppViewModel, onOpenPlaces: () -> Unit, onOpenApps: () -> Unit, onConnect: (String, String) -> Unit) {
     val syncMsg by vm.syncMsg.collectAsStateWithLifecycle()
     val spotifyMsg by vm.spotifyMsg.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
+    val spotify = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.connectSpotify(it.resultCode, it.data) }
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
         Text("Settings", style = MaterialTheme.typography.displaySmall, color = Ink)
@@ -58,7 +64,7 @@ fun SetupScreen(vm: AppViewModel, onOpenPlaces: () -> Unit, onOpenApps: () -> Un
         Connection(vm, onConnect)
         Spacer(Modifier.height(28.dp))
 
-        SetupCard(vm.health, spotifyMsg, onSpotify = { vm.connectSpotify() }, onHealthAllowed = { vm.syncNow() })
+        SetupCard(vm.health, spotifyMsg, onSpotify = { activity?.let { spotify.launch(SpotifyWake.approval(it)) } }, onHealthAllowed = { vm.syncNow() })
 
         SectionTitle("Talking to him")
         Spacer(Modifier.height(10.dp))
