@@ -129,6 +129,7 @@ dependencies {
     // it to Maven (github.com/spotify/android-sdk releases). Gson is its wire dep.
     implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
     implementation(libs.gson)
+    implementation("com.spotify.android:auth:5.0.0")  // its approval page, for the one-time setup
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 
