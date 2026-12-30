@@ -1,6 +1,5 @@
 package io.github.garemat.crumpet.ui
 
-import android.content.Intent
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +14,7 @@ import io.github.garemat.crumpet.data.InboxFile
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.data.QueuedMsg
 import io.github.garemat.crumpet.data.SentImage
+import io.github.garemat.crumpet.data.SpotifyLogin
 import io.github.garemat.crumpet.data.day
 import io.github.garemat.crumpet.data.startMillis
 import io.github.garemat.crumpet.audio.VoiceSession
@@ -102,6 +102,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _spotifyMsg = MutableStateFlow<String?>(null)
     val spotifyMsg = _spotifyMsg.asStateFlow()
+    private val _spotify = MutableStateFlow(SpotifyLogin())
+    val spotify = _spotify.asStateFlow()
     // PTT lives in the app-scoped VoiceSession (the face activity's PiP action shares it).
     val voiceState = VoiceSession.state
     val voiceNote = VoiceSession.note
@@ -127,6 +129,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val paired: Boolean get() = serverUrl.value.isNotBlank() && token.value.isNotBlank()
 
     init {
+        viewModelScope.launch {
+            SpotifyWake.answer.collect { said ->
+                if (said != null) {
+                    SpotifyWake.answer.value = null
+                    spotifyAnswered(said)
+                }
+            }
+        }
         viewModelScope.launch { Net.frames.collect(::handleFrame) }
         viewModelScope.launch {
             // If the WS drops mid-task we may miss the clear frame; the brain replays the LIVE
@@ -276,14 +286,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleVoice() = VoiceSession.toggle(getApplication())
 
-    /** One-time Spotify App Remote approval (Setup screen) — after this, the brain's
-     *  wake_spotify action can wake Spotify silently in the background. */
-    fun connectSpotify(resultCode: Int, data: Intent?) = viewModelScope.launch {
-        _spotifyMsg.value = "Connecting to Spotify…"
-        val err = SpotifyWake.refusal(resultCode, data) ?: SpotifyWake.connect(getApplication(), waitMs = 15_000)
-        _spotifyMsg.value = err
-            ?: "Connected."
+    fun lookAtSpotify() = viewModelScope.launch {
+        val (base, tok, _) = prefs.config()
+        if (base.isBlank() || tok.isBlank()) return@launch
+        runCatching { withContext(Dispatchers.IO) { Net.spotify(base, tok) } }.onSuccess { _spotify.value = it }
+    }
+
+    /** Spotify's page, for the browser. The brain makes it, and it's asked afresh: an old one no longer works after a renewal. */
+    fun openSpotify(open: (String) -> Unit) = viewModelScope.launch {
+        _spotifyMsg.value = null
+        val (base, tok, _) = prefs.config()
+        val page = runCatching { withContext(Dispatchers.IO) { Net.spotify(base, tok) } }.getOrNull()?.page
+        when {
+            page == null -> _spotifyMsg.value = "Can't reach Crumpet, and he has to be there for this."
+            !SpotifyWake.isPage(page) -> _spotifyMsg.value = "He isn't set up for Spotify yet."
+            else -> runCatching { open(page) }.onFailure { _spotifyMsg.value = "There's no browser to open Spotify's page in." }
+        }
+    }
+
+    /** Back from that page: the brain signs in, then this phone checks it may wake its own Spotify app. */
+    private suspend fun spotifyAnswered(answer: String) {
+        val got = runCatching { SpotifyWake.read(answer) }.getOrNull()
+        if (got == null) {
+            _spotifyMsg.value = "Spotify wasn't approved. Tap to try again."
+            return
+        }
+        _spotifyMsg.value = "Signing in to Spotify…"
+        val (base, tok, _) = prefs.config()
+        val (ok, said) = runCatching { withContext(Dispatchers.IO) { Net.spotifyAnswer(base, tok, got.first, got.second) } }
+            .getOrElse { false to "Couldn't reach Crumpet to finish. Try again." }
+        if (!ok) {
+            _spotifyMsg.value = said
+            return
+        }
+        lookAtSpotify()
+        val err = SpotifyWake.connect(getApplication(), waitMs = 15_000)
         if (err == null) prefs.setSpotifyConnected()
+        _spotifyMsg.value = if (err == null) said else "$said But he can't wake Spotify on this phone: $err"
     }
 
     fun sendChat(text: String) {

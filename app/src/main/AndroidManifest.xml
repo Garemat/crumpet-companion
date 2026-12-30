@@ -250,10 +250,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-        <!-- Where a browser hands back Spotify's answer to the one-time approval, if its app isn't the one asking (push/SpotifyWake). -->
+        <!-- Where the browser hands back Spotify's answer (crumpet://spotify). Any page can open this, so the brain checks what it carries. -->
         <activity
-            android:name="com.spotify.sdk.android.auth.browser.RedirectUriReceiverActivity"
-            android:exported="true">
+            android:name=".ui.SpotifyAnswerActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

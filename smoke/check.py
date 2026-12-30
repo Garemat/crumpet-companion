@@ -642,6 +642,16 @@ def use_it():
     if see(offered, 0):
         sh("input", "keyevent", "4")
 
+    # His Spotify sign-in. Spotify's own page isn't opened here: these are the answers the browser brings back from it.
+    check(scroll_to("Renew") and see("Signed in until 4 January", 1), "Settings says how long his Spotify sign-in lasts")
+    for answer, words in (("code=c0de&state=smoke", "Signed in until Tuesday 29 June"), ("code=c0de&state=stray", "out of date"),
+                          ("error=access_denied&state=smoke", "wasn't approved")):
+        sh("am", "start", "-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE", "-d", f"'crumpet://spotify?{answer}'", PACKAGE)
+        time.sleep(2)
+        check(scroll_to(words), f"back from Spotify's page: {words}")
+    check(brain().get("spotify") == ["c0de", "stray"], "the brain gets what Spotify's page gave, and a no never leaves the phone")
+    shot("spotify")
+
     box = scroll_to("Open his apps")
     if check(box, "Settings reaches his web apps"):
         tap(box)
