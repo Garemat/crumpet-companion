@@ -170,10 +170,15 @@ class FaceActivity : ComponentActivity() {
         if (VoiceSession.state.value == VoiceState.Recording) VoiceSession.interrupt()
     }
 
+    /** The first sign of leaving. The little window only says so once it has finished shrinking, seconds later on a slow phone. */
+    override fun onPause() {
+        super.onPause()
+        if (!isChangingConfigurations) left()
+    }
+
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         small.value = isInPictureInPictureMode
-        if (isInPictureInPictureMode) left()
     }
 
     override fun onStop() {
