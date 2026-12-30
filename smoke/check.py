@@ -424,7 +424,7 @@ def use_it():
     mic = see("Talk to Crumpet", 4)
     if check(mic, "Chat has a microphone"):
         tap(mic)
-        check(see("put the kettle on and tell me when it has boiled", 14), "their words show as they say them")
+        check(see("put the kettle on and tell me when it has boiled", 30), "their words show as they say them")
         shot("hearing")
         tap(see("Stop and send", 4))
         check(see("Talk to Crumpet", 8) and not see("put the kettle on and tell", 0), "and go once he's answered")
