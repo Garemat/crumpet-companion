@@ -1,21 +1,19 @@
 package io.github.garemat.crumpet.push
 
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import com.spotify.android.appremote.api.ConnectionParams
 import com.spotify.android.appremote.api.Connector
 import com.spotify.android.appremote.api.SpotifyAppRemote
 import com.spotify.android.appremote.api.error.CouldNotFindSpotifyApp
 import com.spotify.android.appremote.api.error.NotLoggedInException
 import com.spotify.android.appremote.api.error.UserNotAuthorizedException
-import com.spotify.sdk.android.auth.AuthorizationClient
-import com.spotify.sdk.android.auth.AuthorizationRequest
-import com.spotify.sdk.android.auth.AuthorizationResponse
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.net.URI
+import java.net.URLDecoder
 import kotlin.coroutines.resume
 
 /** Wakes the Spotify app by briefly binding its App Remote service, so this phone shows up
@@ -35,21 +33,18 @@ object SpotifyWake {
      *  the honest ack beats the brain's 8s window. */
     suspend fun wake(context: Context): Boolean = connect(context) == null
 
-    /** One-time setup from the Settings screen: Spotify's own page asking them to approve this app, for a result. App Remote can
-     *  ask by itself (showAuthView), but from Spotify's background service, and newer Androids never let that appear. */
-    fun approval(activity: Activity): Intent = AuthorizationClient.createLoginActivityIntent(
-        activity,
-        AuthorizationRequest.Builder(CLIENT_ID, AuthorizationResponse.Type.CODE, REDIRECT_URI).setScopes(arrayOf("app-remote-control")).build(),
-    )
+    /** What came back from Spotify's page, until it's been dealt with (AppViewModel). The page signs the brain in and approves this app
+     *  in one go, in the browser: asking through the Spotify app fails (AUTHENTICATION_SERVICE_UNAVAILABLE), and App Remote's own box never shows. */
+    val answer = MutableStateFlow<String?>(null)
 
-    /** What came of [approval]: null if they said yes. The code that comes with a yes isn't used: the yes itself is what counts. */
-    fun refusal(resultCode: Int, data: Intent?): String? {
-        val said = AuthorizationClient.getResponse(resultCode, data)
-        return when (said.type) {
-            AuthorizationResponse.Type.CODE, AuthorizationResponse.Type.TOKEN -> null
-            AuthorizationResponse.Type.ERROR -> "Spotify said no: ${said.error}"
-            else -> "Spotify wasn't approved. Tap to try again."
-        }
+    /** The page the brain asks for, and nothing else, may be opened. */
+    fun isPage(link: String) = link.startsWith("https://accounts.spotify.com/authorize?")
+
+    /** The code and state from crumpet://spotify?..., or null if they said no there. */
+    fun read(answer: String): Pair<String, String>? {
+        val said = URI(answer).rawQuery.orEmpty().split("&").associate { it.substringBefore("=") to URLDecoder.decode(it.substringAfter("=", ""), "UTF-8") }
+        val code = said["code"]?.ifBlank { null } ?: return null
+        return code to said["state"].orEmpty()
     }
 
     /** Returns null on success, else a short message for the UI. */

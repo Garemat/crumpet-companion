@@ -128,6 +128,10 @@ data class Transcript(
 @Serializable
 data class TranscriptGot(val size: Long, val stop: Boolean = false)
 
+/** His Spotify sign-in (brain: core/spotify_login.py): how it stands, and Spotify's page to renew it. Empty = he has none to renew. */
+@Serializable
+data class SpotifyLogin(val about: String = "", val page: String = "", val said: String = "")
+
 /** The Inbox (brain: core/inbox.py). The brain words the cards and picks the buttons; [stamp] goes back with a press,
  *  so nothing happens if the card has changed since it was drawn. */
 @Serializable

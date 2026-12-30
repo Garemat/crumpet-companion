@@ -1,9 +1,7 @@
 package io.github.garemat.crumpet.ui.screens
 
-import io.github.garemat.crumpet.push.SpotifyWake
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.LocalActivity
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,9 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.components.AssistantCard
@@ -55,8 +55,14 @@ import io.github.garemat.crumpet.ui.theme.OnBright
 fun SetupScreen(vm: AppViewModel, onOpenPlaces: () -> Unit, onOpenApps: () -> Unit, onConnect: (String, String) -> Unit) {
     val syncMsg by vm.syncMsg.collectAsStateWithLifecycle()
     val spotifyMsg by vm.spotifyMsg.collectAsStateWithLifecycle()
-    val activity = LocalActivity.current
-    val spotify = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.connectSpotify(it.resultCode, it.data) }
+    val spotify by vm.spotify.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val renewSpotify: () -> Unit = { vm.openSpotify { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+    val connected by vm.connected.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(connected) {
+        vm.lookAtSpotify()
+        onPauseOrDispose { }
+    }
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
         Text("Settings", style = MaterialTheme.typography.displaySmall, color = Ink)
@@ -64,7 +70,7 @@ fun SetupScreen(vm: AppViewModel, onOpenPlaces: () -> Unit, onOpenApps: () -> Un
         Connection(vm, onConnect)
         Spacer(Modifier.height(28.dp))
 
-        SetupCard(vm.health, spotifyMsg, onSpotify = { activity?.let { spotify.launch(SpotifyWake.approval(it)) } }, onHealthAllowed = { vm.syncNow() })
+        SetupCard(vm.health, spotifyMsg, onSpotify = renewSpotify, onHealthAllowed = { vm.syncNow() })
 
         SectionTitle("Talking to him")
         Spacer(Modifier.height(10.dp))
@@ -92,6 +98,10 @@ fun SetupScreen(vm: AppViewModel, onOpenPlaces: () -> Unit, onOpenApps: () -> Un
         SoftCard {
             UpdateRow(vm)
             Spacer(Modifier.height(16.dp))
+            if (spotify.page.isNotBlank()) {
+                Line("Spotify", spotifyMsg ?: spotify.about, "Renew", renewSpotify)
+                Spacer(Modifier.height(16.dp))
+            }
             Line("His web apps", "The little ones he's built for you.", "Open his apps", onOpenApps)
         }
         Spacer(Modifier.height(20.dp))

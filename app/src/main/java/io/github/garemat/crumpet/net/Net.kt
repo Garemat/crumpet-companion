@@ -11,6 +11,7 @@ import io.github.garemat.crumpet.data.InboxButton
 import io.github.garemat.crumpet.data.InboxCard
 import io.github.garemat.crumpet.data.InboxPress
 import io.github.garemat.crumpet.data.InboxState
+import io.github.garemat.crumpet.data.SpotifyLogin
 import io.github.garemat.crumpet.data.MemoryAct
 import io.github.garemat.crumpet.data.MemoryMap
 import io.github.garemat.crumpet.data.Transcript
@@ -243,6 +244,25 @@ object Net {
     private suspend fun inboxAnswer(resp: HttpResponse): InboxState {
         if (resp.status.value != 200 && resp.status.value != 409) throw IllegalStateException("inbox ${resp.status.value}")
         return resp.body()
+    }
+
+    // ---- his Spotify sign-in ----
+    suspend fun spotify(base: String, token: String): SpotifyLogin {
+        val resp = client.get("$base/admin/spotify") { header("X-Crumpet-Token", token); timeout { requestTimeoutMillis = 15_000 } }
+        check(resp.status.value == 200) { "spotify ${resp.status.value}" }
+        return resp.body()
+    }
+
+    /** What the page gave back. True = signed in; either way, his words for it. */
+    suspend fun spotifyAnswer(base: String, token: String, code: String, state: String): Pair<Boolean, String> {
+        val resp = client.post("$base/admin/spotify") {
+            timeout { requestTimeoutMillis = 25_000 }
+            header("X-Crumpet-Token", token)
+            contentType(ContentType.Application.Json)
+            setBody(mapOf("code" to code, "state" to state))
+        }
+        check(resp.status.value == 200 || resp.status.value == 422) { "spotify ${resp.status.value}" }
+        return (resp.status.value == 200) to resp.body<SpotifyLogin>().said
     }
 
     // ---- what he knows ----

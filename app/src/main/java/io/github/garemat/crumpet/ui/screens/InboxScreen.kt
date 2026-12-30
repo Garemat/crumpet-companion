@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.data.InboxButton
 import io.github.garemat.crumpet.data.InboxCard
+import io.github.garemat.crumpet.push.SpotifyWake
 import io.github.garemat.crumpet.ui.InboxViewModel
 import io.github.garemat.crumpet.ui.theme.Green
 import io.github.garemat.crumpet.ui.theme.Ink
@@ -82,7 +83,7 @@ fun InboxScreen(vm: InboxViewModel) {
                 Card(card, working = busy == card.id, enabled = busy == null) { button ->
                     val link = button.link
                     when {
-                        link != null -> if (link.startsWith("https://discord.com/")) {
+                        link != null -> if (link.startsWith("https://discord.com/") || SpotifyWake.isPage(link)) {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
                         }
                         button.input != null -> writing = card to button

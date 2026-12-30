@@ -128,6 +128,15 @@ async def press(request):
     return inbox("Sent to Sam.")
 
 
+async def spotify(request):
+    if request.method == "GET":
+        return web.json_response(dict(about="Signed in until 4 January.", page="https://accounts.spotify.com/authorize?state=smoke"))
+    said = await request.json()
+    seen["spotify"] = [said["code"], said["state"]]
+    return web.json_response(dict(said="Signed in until Tuesday 29 June.") if said["state"] == "smoke" else dict(said="That page was out of date. Try again."),
+                             status=200 if said["state"] == "smoke" else 422)
+
+
 async def flip(request):
     seen["discord"] = (await request.json())["on"]
     return inbox()
@@ -246,6 +255,8 @@ def app():
     a.router.add_get("/admin/inbox", lambda _: asyncio.sleep(0, inbox()))
     a.router.add_post("/admin/inbox/{id}", press)
     a.router.add_post("/admin/switch/{id}", flip)
+    a.router.add_get("/admin/spotify", spotify)
+    a.router.add_post("/admin/spotify", spotify)
     a.router.add_get("/admin/memory", lambda _: asyncio.sleep(0, memory()))
     a.router.add_post("/admin/memory/{id}", remember)
     a.router.add_post("/voice/ear/{id}", ear)
