@@ -5,6 +5,7 @@ import io.github.garemat.crumpet.assist.CrumpetInteractionService
 import io.github.garemat.crumpet.assist.LockFace
 import io.github.garemat.crumpet.assist.ScreenShare
 import io.github.garemat.crumpet.assist.TranscribeService
+import io.github.garemat.crumpet.car.Car
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -193,7 +194,7 @@ object VoiceSession {
             val refused = screen != ScreenShare.NONE && screen != ScreenShare.AVAILABLE
             val r = Net.voice(base, tok, wav, stream = true, screen = screen,
                 screenDetail = if (refused) ScreenShare.detail() else "", interject = over, ears = ears, sure = sure,
-                locked = CrumpetInteractionService.needsUnlocking(app))
+                locked = CrumpetInteractionService.needsUnlocking(app), car = Car.connected)
             // The brain heard a question about the screen: only now does the screenshot leave.
             r.needScreen?.let { id ->
                 Net.voiceScreen(base, tok, id, ScreenShare.jpeg() ?: error("the screenshot is gone"))

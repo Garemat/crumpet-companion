@@ -29,6 +29,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import io.github.garemat.crumpet.audio.VoiceSession
 import io.github.garemat.crumpet.audio.VoiceState
+import io.github.garemat.crumpet.car.Car
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.push.PresenceService
 import io.github.garemat.crumpet.ui.LiveChat
@@ -109,8 +110,9 @@ class CrumpetInteractionService : VoiceInteractionService() {
             )
         }
 
-        /** Would someone picking it up have to unlock it? Screen off counts: it's about to be. */
+        /** Would someone picking it up have to unlock it? Screen off counts: it's about to be. Not while it runs a car's screen ([Car]). */
         fun needsUnlocking(context: Context): Boolean {
+            if (Car.trusted) return false
             val guard = context.getSystemService(KeyguardManager::class.java)
             return guard.isDeviceSecure &&
                 (guard.isDeviceLocked || !context.getSystemService(PowerManager::class.java).isInteractive)

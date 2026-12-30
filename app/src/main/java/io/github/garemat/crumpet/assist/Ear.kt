@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
  *  background service, the full-screen face, the one over the lock screen and the assistant overlay. It runs while anyone
  *  holds it, so they can't fight over the mic. Main thread only. */
 object Ear {
-    enum class Holder { Background, Face, Assistant, Locked }
+    enum class Holder { Background, Face, Assistant, Locked, Car }
 
     private const val MAX_BACKOFF_MS = 60_000L
     private const val HEALTHY_MS = 30_000L       // ran this long = the last failure is history

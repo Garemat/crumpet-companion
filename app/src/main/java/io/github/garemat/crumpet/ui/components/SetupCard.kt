@@ -5,7 +5,6 @@ import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -37,7 +36,6 @@ import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.garemat.crumpet.assist.AssistantLostReceiver
 import io.github.garemat.crumpet.assist.CrumpetInteractionService
-import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.geo.PresenceWorker
 import io.github.garemat.crumpet.health.HealthRepo
 import io.github.garemat.crumpet.notify.NotificationReader
@@ -62,7 +60,6 @@ private enum class Need(val label: String, val why: String) {
     Missed("Notification access", "For \"what have I missed?\". Greyed out? In App info, tap the three dots, then \"Allow restricted settings\"."),
     Texts("Texts", "So he can find someone in your contacts, and send a text once you've said yes to it. Greyed out? In App info, tap the three dots, then \"Allow restricted settings\"."),
     Install("Installing updates", "So he can update himself."),
-    Spotify("Spotify", "So he can start music on this phone."),
 }
 
 private suspend fun missing(context: Context, health: HealthRepo): List<Need> = Need.entries.filterNot { need ->
@@ -77,20 +74,12 @@ private suspend fun missing(context: Context, health: HealthRepo): List<Need> = 
         Need.Missed -> NotificationReader.hasAccess(context)
         Need.Texts -> !Texts.possible(context) || Texts.allowed(context)
         Need.Install -> context.packageManager.canRequestPackageInstalls()
-        Need.Spotify -> !hasSpotify(context) || Prefs(context).spotifyConnected()
     }
-}
-
-private fun hasSpotify(context: Context) = try {
-    context.packageManager.getPackageInfo("com.spotify.music", 0)
-    true
-} catch (_: PackageManager.NameNotFoundException) {
-    false
 }
 
 /** Everything Android still has to allow, as one run-through. Not there at all once nothing's missing. */
 @Composable
-fun SetupCard(health: HealthRepo, spotifyMsg: String?, onSpotify: () -> Unit, onHealthAllowed: () -> Unit) {
+fun SetupCard(health: HealthRepo, onHealthAllowed: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var left by remember { mutableStateOf(emptyList<Need>()) }
@@ -137,7 +126,6 @@ fun SetupCard(health: HealthRepo, spotifyMsg: String?, onSpotify: () -> Unit, on
             }
             need == Need.Alarms && Build.VERSION.SDK_INT >= 34 -> open(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, own = true)
             need == Need.Install -> open(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, own = true)
-            need == Need.Spotify -> onSpotify()
             else -> open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, own = true)
         }
         asked = asked + need.name
@@ -170,7 +158,6 @@ fun SetupCard(health: HealthRepo, spotifyMsg: String?, onSpotify: () -> Unit, on
                     if (need == Need.Assistant && AssistantLostReceiver.isLost(context)) AssistantLostReceiver.HOW else need.why,
                     color = Muted, fontSize = 14.sp,
                 )
-                if (need == Need.Spotify && spotifyMsg != null) Text(spotifyMsg, color = Green, fontSize = 14.sp)
             }
         }
         Spacer(Modifier.height(10.dp))

@@ -325,10 +325,10 @@ object Net {
      *  tells them apart, so the caller degrades transparently. */
     suspend fun voice(base: String, token: String, wav: ByteArray, stream: Boolean = false,
                       screen: String = "", screenDetail: String = "", interject: String = "", ears: String = "",
-                      locked: Boolean = false, sure: Boolean = false): VoiceResult {
+                      locked: Boolean = false, sure: Boolean = false, car: Boolean = false): VoiceResult {
         if (base.isBlank()) return VoiceResult(false, error = "Not paired.")
         val url = if (stream) "$base/voice?stream=pcm" + (if (screen.isEmpty()) "" else "&screen=$screen") +
-            (if (interject.isEmpty()) "" else "&interject=$interject") + (if (sure) "&sure=1" else "") + (if (locked) "&locked=1" else "") + "&can=transcribe" else "$base/voice"
+            (if (interject.isEmpty()) "" else "&interject=$interject") + (if (sure) "&sure=1" else "") + (if (locked) "&locked=1" else "") + (if (car) "&car=1" else "") + "&can=transcribe" else "$base/voice"
         return client.post(url) {
             // STT + a full brain turn + TTS — same generous window as /attach.
             timeout {
