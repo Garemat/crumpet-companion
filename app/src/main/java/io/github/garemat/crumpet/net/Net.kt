@@ -402,6 +402,7 @@ object Net {
         base: String,
         token: String,
         id: String,
+        onOver: () -> Unit = {},  // he did it without a word: the conversation is finished
         onRate: suspend (Int) -> Unit,
         onChunk: suspend (ByteArray, Int) -> Unit,
     ) {
@@ -413,6 +414,7 @@ object Net {
             }
             header("X-Crumpet-Token", token)
         }.execute { resp ->
+            if (resp.headers["X-Over"] == "1") onOver()
             onRate(resp.headers["X-Sample-Rate"]?.toIntOrNull() ?: 24_000)
             val channel = resp.bodyAsChannel()
             val buf = ByteArray(16_384)

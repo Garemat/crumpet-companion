@@ -22,6 +22,7 @@ class CrumpetApplication : Application() {
         // The crash screen itself: no loops. And alarms ring before the first unlock, when none of this can be read.
         if (processName().let { it.endsWith(":crash") || it.endsWith(":alarm") }) return
         io.github.garemat.crumpet.car.Car.watch(this)
+        io.github.garemat.crumpet.audio.Duck.watch(this)
         val system = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             val shown = runCatching {
