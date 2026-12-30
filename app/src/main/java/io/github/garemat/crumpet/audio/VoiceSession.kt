@@ -330,6 +330,7 @@ object VoiceSession {
         val outcome = runCatching {
             withContext(Dispatchers.IO) {
                 Net.streamTts(base, tok, id,
+                    onOver = { _endConversation = true },
                     onRate = { rate -> PcmStreamPlayer.begin(app, rate) },
                     onChunk = { buf, len ->
                         if (firstAudioMs < 0) {

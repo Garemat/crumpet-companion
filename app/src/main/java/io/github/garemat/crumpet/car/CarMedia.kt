@@ -44,13 +44,17 @@ class CarMedia : MediaBrowserService() {
     private val reader by lazy { ComponentName(this, NotificationReader::class.java) }
     private var player: MediaController? = null
     private var look = Look.Resting
+    private var pressed: Job? = null  // they pressed play here, and the app it was passed on to hasn't begun
     private var masked = false
     private var maskEnds: Job? = null
     private val covers = mutableMapOf<Int, Bitmap>()
 
     private val changed = MediaSessionManager.OnActiveSessionsChangedListener { follow(it.orEmpty()) }
     private val playing = object : MediaController.Callback() {
-        override fun onPlaybackStateChanged(state: PlaybackState?) = follow()  // another app may have taken over
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            if (state?.state == PlaybackState.STATE_PLAYING) pressed?.cancel()
+            follow()  // another app may have taken over
+        }
         override fun onMetadataChanged(metadata: MediaMetadata?) = show()
         override fun onSessionDestroyed() = follow()
     }
@@ -93,8 +97,19 @@ class CarMedia : MediaBrowserService() {
     }
 
     private val buttons = object : MediaSession.Callback() {
-        override fun onPlay() = pass { play() }
-        override fun onPause() = pass { pause() }
+        override fun onPlay() {
+            // Playing from this moment: Android Auto shows whichever app it sees begin, and Spotify would take his place.
+            if (player != null) {
+                pressed?.cancel()
+                pressed = scope.launch { delay(STARTING_MS * 2); pressed = null; show() }
+                show()
+            }
+            pass { play() }
+        }
+        override fun onPause() {
+            pressed?.cancel()
+            pass { pause() }
+        }
         override fun onStop() = pass { pause() }
         override fun onSkipToNext() = pass { skipToNext() }
         override fun onSkipToPrevious() = pass { skipToPrevious() }
@@ -158,7 +173,7 @@ class CarMedia : MediaBrowserService() {
         session.setPlaybackState(PlaybackState.Builder()
             .setActions(can or PlaybackState.ACTION_PLAY_FROM_MEDIA_ID)
             // Paused rather than nothing: with nothing, Android Auto won't show him at all.
-            .setState(state?.state?.takeIf { it != PlaybackState.STATE_NONE && it != PlaybackState.STATE_STOPPED && it != PlaybackState.STATE_ERROR } ?: PlaybackState.STATE_PAUSED,
+            .setState(if (pressed?.isActive == true) PlaybackState.STATE_PLAYING else state?.state?.takeIf { it != PlaybackState.STATE_NONE && it != PlaybackState.STATE_STOPPED && it != PlaybackState.STATE_ERROR } ?: PlaybackState.STATE_PAUSED,
                 state?.position ?: 0, state?.playbackSpeed ?: 0f, state?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime())
             .addCustomAction(PlaybackState.CustomAction.Builder(TALK, if (look == Look.Resting) "Talk to Crumpet" else "Stop",
                 if (look == Look.Resting) R.drawable.ic_pip_mic else R.drawable.ic_pip_stop).build())
