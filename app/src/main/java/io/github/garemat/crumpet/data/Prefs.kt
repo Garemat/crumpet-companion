@@ -39,7 +39,6 @@ class Prefs(private val context: Context) {
     private val NOTIF_CHECKED = booleanPreferencesKey("notifications_left_out_has_molly")
     private val NOTIF_LOCKED = booleanPreferencesKey("notifications_while_locked")
     private val WORK_CALENDAR = longPreferencesKey("work_calendar")  // its id on this phone (sync/WorkCalendar)
-    private val SPOTIFY = booleanPreferencesKey("spotify_connected")
     private val json = Json { ignoreUnknownKeys = true }
 
     val serverUrl: Flow<String> = context.dataStore.data.map { it[URL] ?: "" }
@@ -53,12 +52,6 @@ class Prefs(private val context: Context) {
 
     suspend fun setPairing(url: String, token: String) {
         context.dataStore.edit { it[URL] = url.trim().trimEnd('/'); it[TOKEN] = token.trim() }
-    }
-
-    suspend fun spotifyConnected(): Boolean = context.dataStore.data.first()[SPOTIFY] ?: false
-
-    suspend fun setSpotifyConnected() {
-        context.dataStore.edit { it[SPOTIFY] = true }
     }
 
     suspend fun workCalendar(): Long? = context.dataStore.data.first()[WORK_CALENDAR]

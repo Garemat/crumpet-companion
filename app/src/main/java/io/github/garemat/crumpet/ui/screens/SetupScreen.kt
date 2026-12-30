@@ -70,7 +70,7 @@ fun SetupScreen(vm: AppViewModel, onOpenPlaces: () -> Unit, onOpenApps: () -> Un
         Connection(vm, onConnect)
         Spacer(Modifier.height(28.dp))
 
-        SetupCard(vm.health, spotifyMsg, onSpotify = renewSpotify, onHealthAllowed = { vm.syncNow() })
+        SetupCard(vm.health, onHealthAllowed = { vm.syncNow() })
 
         SectionTitle("Talking to him")
         Spacer(Modifier.height(10.dp))

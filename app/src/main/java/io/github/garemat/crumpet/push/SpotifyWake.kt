@@ -29,12 +29,13 @@ object SpotifyWake {
     private const val CLIENT_ID = "65837cfed82a44328985d8fa79dc2f9b"
     private const val REDIRECT_URI = "crumpet://spotify"
 
-    /** Background wake for the wake_spotify action: never shows auth UI, quick timeout so
-     *  the honest ack beats the brain's 8s window. */
+    /** Background wake for the wake_spotify action: never shows auth UI, quick timeout so the ack beats the brain's 8s window. Spotify may refuse this app
+     *  (its approval can only be given inside Spotify, where newer Androids don't show it), but starting its service comes first, so it may be awake all the
+     *  same. The brain looks in Spotify's device list to know, and opens the app on screen if it isn't there. */
     suspend fun wake(context: Context): Boolean = connect(context) == null
 
-    /** What came back from Spotify's page, until it's been dealt with (AppViewModel). The page signs the brain in and approves this app
-     *  in one go, in the browser: asking through the Spotify app fails (AUTHENTICATION_SERVICE_UNAVAILABLE), and App Remote's own box never shows. */
+    /** What came back from Spotify's page, until it's been dealt with (AppViewModel). In the browser, as asking through the
+     *  Spotify app fails (AUTHENTICATION_SERVICE_UNAVAILABLE). */
     val answer = MutableStateFlow<String?>(null)
 
     /** The page the brain asks for, and nothing else, may be opened. */
@@ -47,8 +48,8 @@ object SpotifyWake {
         return code to said["state"].orEmpty()
     }
 
-    /** Returns null on success, else a short message for the UI. */
-    suspend fun connect(context: Context, waitMs: Long = 6_000): String? =
+    /** Returns null on success, else what went wrong. */
+    private suspend fun connect(context: Context, waitMs: Long = 6_000): String? =
         // App Remote wants the main thread; the caller may be on IO (PresenceService).
         withContext(Dispatchers.Main) {
             withTimeoutOrNull(waitMs) {
@@ -76,7 +77,7 @@ object SpotifyWake {
         is CouldNotFindSpotifyApp -> "Spotify isn't installed on this phone"
         is NotLoggedInException -> "Open Spotify and log in first"
         is UserNotAuthorizedException ->
-            "Spotify hasn't approved Crumpet yet. Tap to try again."
+            "Spotify hasn't approved Crumpet"
         else -> e.message ?: e.javaClass.simpleName
     }
 }

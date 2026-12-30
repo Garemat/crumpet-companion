@@ -304,7 +304,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Back from that page: the brain signs in, then this phone checks it may wake its own Spotify app. */
+    /** Back from that page: the brain signs in. */
     private suspend fun spotifyAnswered(answer: String) {
         val got = runCatching { SpotifyWake.read(answer) }.getOrNull()
         if (got == null) {
@@ -320,9 +320,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         lookAtSpotify()
-        val err = SpotifyWake.connect(getApplication(), waitMs = 15_000)
-        if (err == null) prefs.setSpotifyConnected()
-        _spotifyMsg.value = if (err == null) said else "$said But he can't wake Spotify on this phone: $err"
+        _spotifyMsg.value = said
     }
 
     fun sendChat(text: String) {

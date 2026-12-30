@@ -46,6 +46,7 @@
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
         <package android:name="com.spotify.music" />
+        <provider android:authorities="androidx.car.app.connection" />
         <intent>
             <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
         </intent>
@@ -183,6 +184,18 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- Him on the car's screen, through Android Auto. It checks who's asking. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <service
+            android:name=".car.CarMedia"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
         <service
             android:name=".assist.ListenService"
             android:exported="false"
