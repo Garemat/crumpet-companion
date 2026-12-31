@@ -152,6 +152,10 @@ object PcmStreamPlayer {
         val t = track ?: return
         val total = framesWritten
         val rate = t.sampleRate.coerceAtLeast(1)
+        // A track makes no sound until its buffer has been filled once, so a word or two would never be heard, and he'd sit there
+        // "talking" until the guard below: fill it up with silence. It isn't waited for.
+        val short = t.bufferSizeInFrames - total
+        if (total > 0 && short > 0 && !paused) runCatching { t.write(ByteArray(short.toInt() * 2), 0, short.toInt() * 2, AudioTrack.WRITE_NON_BLOCKING) }
         val guardMs = total * 1000L / rate + 2_000
         var waited = 0L
         while (track === t && waited < guardMs &&
