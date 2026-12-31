@@ -382,6 +382,26 @@ def lock_face():
         launch()
 
 
+def picture():
+    """A picture he sends opens as big as the screen, and is only saved when asked."""
+    def saved():
+        return "garden" in sh("ls", "/sdcard/Download")
+    brain("/offer")
+    if not check(box := see("Image from Crumpet", 10), "a picture he sends shows in the chat"):
+        return
+    tap(box)
+    w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm", "size")).groups())
+    big = next((b for text, _, b in screen() if text == "The garden plan" and b[3] - b[1] > h * .7), None)
+    if check(big, "touching it shows it as big as the screen"):
+        check(not saved(), "without saving it")
+        shot("picture")
+        tap(see("Save"))
+        check(wait_for(saved, 6), "Save puts it in Downloads")
+        tap(see("Close"))
+        check(see("Image from Crumpet"), "and closing it leads back to the chat")
+    sh("rm", "-f", "/sdcard/Download/garden*")
+
+
 def use_it():
     check(not see("isn't responding", 0), "it isn't frozen")
     first = process()
@@ -420,6 +440,7 @@ def use_it():
                 shot(words.replace(" ", "-"))
         sh("input", "keyevent", "111")
         time.sleep(.5)
+    picture()
     # Tapping to talk: the words show as they're said, and the tap still decides when it's over.
     mic = see("Talk to Crumpet", 4)
     if check(mic, "Chat has a microphone"):
@@ -479,8 +500,16 @@ def use_it():
         tap(next(b for text, _, b in screen() if text == "Send"))
         check(see("Sent to Sam"), "pressing Send says it's sent")
         check(brain()["pressed"] == [["mail-1", "send", ""]], "it sent that one, once")
+        # One running on the PC, shown here.
+        tap(scroll_to("Try it here"))
+        if check(see("A phone on the PC", 15), "an app he's built opens on the PC's phone, inside this one"):
+            sh("input", "keyevent", "4")
+            check(see("Went back in the app"), "Back belongs to the app being tried")
+            shot("live")
+            tap(see("Close"))
+            check(see("Release Garden Planner?"), "closing it leads back to the card")
         # An app he's built, downloaded from him: Android's own installer has the last word.
-        tap(see("Try it first"))
+        tap(scroll_to("Try it first"))
         check(wait_for(lambda: "packageinstaller" in sh("dumpsys", "activity", "activities").split("ResumedActivity", 1)[-1][:300], 25),
               "an app he's built downloads, and Android asks about installing it")
         shot("install")
@@ -488,7 +517,7 @@ def use_it():
         launch()
         tab("Today")
         tap(see("2 things need a yes or no"))
-        check(len(brain()["pressed"]) == 1, "trying it isn't releasing it")
+        check([p[1] for p in brain()["pressed"]] == ["send", "live"], "trying it isn't releasing it")
         switch = [b for _, kind, b in screen() if kind.endswith("Switch") or kind.endswith("CheckBox")] or [see("Chatting on Discord")]
         w = int(re.search(r"(\d+)x", sh("wm", "size"))[1])
         row = see("Chatting on Discord")

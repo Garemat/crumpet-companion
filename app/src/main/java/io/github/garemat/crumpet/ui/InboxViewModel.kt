@@ -83,6 +83,7 @@ class InboxViewModel(app: Application) : AndroidViewModel(app) {
             if (got != null) {
                 _state.value = got
                 _said.value = got.said.ifBlank { null }
+                if (got.open.isNotBlank()) LiveActivity.open(getApplication(), got.open)
             } else {
                 // It may have got there: only the fresh list knows.
                 _said.value = "I didn't hear back, so check whether that went through."

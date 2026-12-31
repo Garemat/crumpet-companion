@@ -1,7 +1,9 @@
 """A pretend Crumpet for the release check: made-up chat and calendar on port 8810, and a record of what the app did."""
 import asyncio
 import json
+import struct
 import sys
+import zlib
 from datetime import date, timedelta
 
 from aiohttp import web
@@ -25,7 +27,7 @@ CARDS = [
     dict(id="note-1", stamp="s2", title="Remember this about Alex?", about="can't stand olives", why="may be a joke",
          buttons=[dict(do="quiet", label="Keep to yourself", main=True), dict(do="drop", label="Forget it")]),
     dict(id="release-1", stamp="s3", title="Release Garden Planner?", who="Test build 1, all checks passed", about="Show the beds",
-         buttons=[dict(do="release", label="Release it", main=True), dict(do="install", label="Try it first", app="77")]),
+         buttons=[dict(do="release", label="Release it", main=True), dict(do="live", label="Try it here"), dict(do="install", label="Try it first", app="77")]),
 ]
 seen = {"tokens": [], "messages": [], "pressed": [], "discord": True, "sound": 0, "ended": 0, "renamed": []}
 
@@ -116,8 +118,8 @@ async def calendar(_):
     return web.json_response(dict(ok=True, days=60, events=EVENTS))
 
 
-def inbox(said=""):
-    return web.json_response(dict(said=said, items=CARDS, switches=[
+def inbox(said="", **more):
+    return web.json_response(dict(said=said, items=CARDS, **more, switches=[
         dict(id="discord", label="Chatting on Discord", on=seen["discord"], about="Off, he answers nobody there.")]))
 
 
@@ -127,8 +129,39 @@ async def press(request):
     if said["stamp"] != card["stamp"]:
         return web.Response(status=400)
     seen["pressed"].append([card["id"], said["do"], said["words"]])
+    if said["do"] == "live":
+        return inbox("Opening it.", open=LIVE)
     CARDS.remove(card)
     return inbox("Sent to Sam.")
+
+
+LIVE = "/live/smoke-key-0123456789"
+PAGE = """<!doctype html><meta name=viewport content="width=device-width"><body style="color:#fff;font-size:24px"><p id=p>A phone on the PC</p>
+<button onclick="app.close()">Close</button><script>phoneBack = () => { p.textContent = "Went back in the app"; return true }</script>"""
+
+
+async def live(request):
+    return web.Response(text=PAGE, content_type="text/html") if request.path == LIVE else web.Response(status=404)
+
+
+async def offer(_):
+    """Send the phone a picture, as he does with a chart or an app's screens."""
+    for ws in phones:
+        if not ws.closed:
+            await ws.send_json(dict(type="file", id="pic-1", name="garden.png", mime="image/png", caption="The garden plan"))
+    return web.json_response(True)
+
+
+def png(w=40, h=80):
+    """A picture to send: the top half one colour and the bottom another."""
+    def part(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + (b"\xd0\x30\x30" if y < h // 2 else b"\x30\x30\xd0") * w for y in range(h))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
+
+
+async def picture(_):
+    return web.Response(body=png(), content_type="image/png")
 
 
 async def an_app(request):
@@ -266,6 +299,9 @@ def app():
     a.router.add_post("/admin/inbox/{id}", press)
     a.router.add_get("/admin/app/{file}", an_app)
     a.router.add_post("/admin/switch/{id}", flip)
+    a.router.add_get("/live/{key}", live)
+    a.router.add_get("/offer", offer)
+    a.router.add_get("/file/{id}", picture)
     a.router.add_get("/admin/spotify", spotify)
     a.router.add_post("/admin/spotify", spotify)
     a.router.add_get("/admin/memory", lambda _: asyncio.sleep(0, memory()))

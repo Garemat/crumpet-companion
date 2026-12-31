@@ -137,6 +137,7 @@ data class SpotifyLogin(val about: String = "", val page: String = "", val said:
 @Serializable
 data class InboxState(
     val said: String = "", val items: List<InboxCard> = emptyList(), val switches: List<InboxSwitch> = emptyList(),
+    val open: String = "",  // after a press: the live view to go to (ui/LiveActivity.kt)
 )
 
 @Serializable
