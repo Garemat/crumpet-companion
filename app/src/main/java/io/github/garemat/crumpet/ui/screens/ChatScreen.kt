@@ -38,23 +38,32 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.garemat.crumpet.data.About
 import io.github.garemat.crumpet.data.ChatLine
 import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.LiveChat
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
 import io.github.garemat.crumpet.ui.components.PictureViewer
+import io.github.garemat.crumpet.ui.components.Quoted
+import io.github.garemat.crumpet.ui.components.ReplyingTo
+import io.github.garemat.crumpet.ui.components.SwipeToReply
 import io.github.garemat.crumpet.ui.components.crumpetMood
+import io.github.garemat.crumpet.ui.components.find
 import io.github.garemat.crumpet.ui.inlineMarkdown
 import io.github.garemat.crumpet.ui.theme.Surface
 import io.github.garemat.crumpet.ui.theme.SurfaceHigh
@@ -63,6 +72,7 @@ import io.github.garemat.crumpet.ui.theme.Ink
 import io.github.garemat.crumpet.ui.theme.Coral
 import io.github.garemat.crumpet.ui.theme.Muted
 import io.github.garemat.crumpet.ui.theme.OnBright
+import kotlinx.coroutines.launch
 
 @Composable
 fun ChatScreen(vm: AppViewModel) {
@@ -160,12 +170,22 @@ fun ChatScreen(vm: AppViewModel) {
             ) { Icon(Icons.Filled.Fullscreen, "Full-screen Crumpet", tint = Green) }
         }
 
+        val replying by vm.replying.collectAsStateWithLifecycle()
+        val typing = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        val scope = rememberCoroutineScope()
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(chat) { line -> Bubble(line, onFileTap = vm::saveToDownloads, onPicture = { looking = it }) }
+            items(chat) { line ->
+                SwipeToReply(line, onReply = { vm.replyTo(it); typing.requestFocus(); keyboard?.show() }) {
+                    Bubble(line, onFileTap = vm::saveToDownloads, onPicture = { looking = it }, onQuoted = { about ->
+                        chat.find(about).takeIf { it >= 0 }?.let { at -> scope.launch { listState.animateScrollToItem(at) } }
+                    })
+                }
+            }
         }
 
         // A file picked but not yet sent — staged so you can type a question first, then Send.
@@ -182,6 +202,8 @@ fun ChatScreen(vm: AppViewModel) {
                 input.isNotBlank() -> { vm.sendChat(input); input = "" }
             }
         }
+
+        replying?.let { ReplyingTo(it, onCancel = { vm.replyTo(null) }) }
 
         // Staged-attachment chip (above the input row): shows the file, ✕ to remove.
         pending?.let { uri ->
@@ -223,7 +245,7 @@ fun ChatScreen(vm: AppViewModel) {
                 placeholder = {
                     Text(if (pending != null) "Ask about this" else "Message", color = Muted)
                 },
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)),
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).focusRequester(typing),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = SurfaceHigh,
                     unfocusedContainerColor = SurfaceHigh,
@@ -280,7 +302,7 @@ private fun fileLabel(ctx: android.content.Context, uri: android.net.Uri): Strin
 }
 
 @Composable
-private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}, onPicture: (ChatLine) -> Unit = {}) {
+private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}, onPicture: (ChatLine) -> Unit = {}, onQuoted: (About) -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (line.fromCrumpet) Arrangement.Start else Arrangement.End,
@@ -303,6 +325,10 @@ private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}, onPicture
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
             Column {
+                line.about?.let {
+                    Quoted(it, onTap = { onQuoted(it) })
+                    Spacer(Modifier.height(8.dp))
+                }
                 line.imageUri?.let { path ->
                     coil.compose.AsyncImage(
                         model = java.io.File(path),

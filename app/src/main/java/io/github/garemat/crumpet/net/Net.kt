@@ -1,6 +1,7 @@
 package io.github.garemat.crumpet.net
 
 import io.github.garemat.crumpet.audio.Saying
+import io.github.garemat.crumpet.data.About
 import io.github.garemat.crumpet.data.AttachResult
 import io.github.garemat.crumpet.data.BusyBody
 import io.github.garemat.crumpet.data.CalCreateBody
@@ -286,7 +287,7 @@ object Net {
     // ---- attachment (photo / PDF / doc) → /attach ----
     suspend fun attach(
         base: String, token: String, text: String,
-        fileName: String, mime: String, bytes: ByteArray,
+        fileName: String, mime: String, bytes: ByteArray, about: About? = null,
     ): AttachResult {
         if (base.isBlank()) return AttachResult(false, "Not paired.")
         return client.post("$base/attach") {
@@ -303,6 +304,7 @@ object Net {
                 MultiPartFormDataContent(
                     formData {
                         if (text.isNotBlank()) append("text", text)
+                        if (about != null) append("about", json.encodeToString(about))
                         append(
                             "file", bytes,
                             Headers.build {
@@ -325,7 +327,7 @@ object Net {
      *  tells them apart, so the caller degrades transparently. */
     suspend fun voice(base: String, token: String, wav: ByteArray, stream: Boolean = false,
                       screen: String = "", screenDetail: String = "", interject: String = "", ears: String = "",
-                      locked: Boolean = false, sure: Boolean = false, car: Boolean = false): VoiceResult {
+                      locked: Boolean = false, sure: Boolean = false, car: Boolean = false, about: About? = null): VoiceResult {
         if (base.isBlank()) return VoiceResult(false, error = "Not paired.")
         val url = if (stream) "$base/voice?stream=pcm" + (if (screen.isEmpty()) "" else "&screen=$screen") +
             (if (interject.isEmpty()) "" else "&interject=$interject") + (if (sure) "&sure=1" else "") + (if (locked) "&locked=1" else "") + (if (car) "&car=1" else "") + "&can=transcribe" else "$base/voice"
@@ -339,6 +341,7 @@ object Net {
             header("X-Crumpet-Token", token)
             if (ears.isNotEmpty()) header("X-Crumpet-Ears", ears)
             if (screenDetail.isNotEmpty()) header("X-Crumpet-Screen", screenDetail)
+            if (about != null) header("X-Crumpet-About", java.net.URLEncoder.encode(json.encodeToString(about), "UTF-8").replace("+", "%20"))
             contentType(ContentType("audio", "wav"))
             setBody(wav)
         }.body()
@@ -522,15 +525,15 @@ object Net {
 
     /** [sent]: what has gone over THIS connection. The rest of the outbox is sent (again): the brain ignores an id it has had. */
     private suspend fun DefaultClientWebSocketSession.drainOutbox(prefs: Prefs, sent: MutableSet<Long>) {
-        for (m in prefs.outbox()) if (sent.add(m.id)) send(Frame.Text(json.encodeToString(OutMessage(id = m.id, text = m.text))))
+        for (m in prefs.outbox()) if (sent.add(m.id)) send(Frame.Text(json.encodeToString(OutMessage(id = m.id, text = m.text, about = m.about))))
     }
 
     /** He has it. The words go along with the frame, for a chat that isn't showing them yet. */
     private suspend fun arrived(frame: InFrame, prefs: Prefs): InFrame {
         val id = frame.sentId ?: return frame
-        val words = prefs.outbox().firstOrNull { it.id == id }?.text
+        val message = prefs.outbox().firstOrNull { it.id == id }
         prefs.removeFromOutbox(id)
-        return frame.copy(text = words)
+        return frame.copy(text = message?.text, about = message?.about)
     }
 
     /** Maintain the WS with reconnect-on-drop until the calling scope is cancelled.

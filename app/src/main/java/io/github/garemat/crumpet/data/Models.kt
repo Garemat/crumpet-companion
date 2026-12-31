@@ -71,7 +71,19 @@ data class EarResult(val verdict: String = "", val words: String = "")
 
 // ---- chat gateway frames (mirror crumpet/gateway/chat_ws.py) ----
 @Serializable
-data class OutMessage(val type: String = "message", val id: Long, val text: String)
+data class OutMessage(val type: String = "message", val id: Long, val text: String, val about: About? = null)
+
+/** The older message one replies to. The brain looks it up by this (its `core/quote.py`) and decides who may see it.
+ *  [cut]: there was more of it. [at]: roughly when, for telling two the same apart. */
+@Serializable
+data class About(
+    val text: String = "",
+    val mine: Boolean = false,
+    val at: Long = 0L,
+    val file: String = "",
+    val picture: Boolean = false,
+    val cut: Boolean = false,
+)
 
 @Serializable
 data class InFrame(
@@ -95,6 +107,7 @@ data class InFrame(
     val query: String? = null,                 // action navigate: destination (plain text, never a URI)
     val screen: String? = null,                // push: where tapping it should land (a MainActivity route)
     val control: String? = null,               // action media: play | pause | next | prev
+    val about: About? = null,                  // exchange: the older message the user's side replies to
     val saying: String? = null,                // live: the sentence he says next...
     val at: Long = 0,                          // ...and the samples of sound before it
     val again: Boolean = false,                // received: he had it already, from before the connection dropped
@@ -205,7 +218,7 @@ data class MemoryLine(val a: Int, val b: Int, val weight: Float = 1f)
 data class MemoryAct(@SerialName("do") val action: String, val stamp: String, val value: String)
 
 @Serializable
-data class HistMsg(val role: String, val text: String, val source: String? = null, val ts: String? = null)
+data class HistMsg(val role: String, val text: String, val source: String? = null, val ts: String? = null, val about: About? = null)
 
 /** A chat line in the UI. [imageUri] = a LOCAL file path for an image the user sent (never synced
  *  from the brain); shown as a thumbnail for human context. Serializable because the last ~100
@@ -223,11 +236,23 @@ data class ChatLine(
     val fileName: String? = null,
     val mime: String? = null,
     val live: String? = null,     // a voice turn still going on: replaced by its exchange frame
-)
+    val at: Long = 0L,            // roughly when, epoch millis (0: not known)
+    val about: About? = null,     // the older message it replies to
+) {
+    /** Can it be replied to? Not one he hasn't had yet, or is still saying. */
+    val canReply: Boolean get() = live == null && !pending && (text.isNotBlank() || fileId != null || imageUri != null)
+
+    fun asAbout(): About {
+        val start = text.take(ABOUT_CHARS).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+        return About(start, !fromCrumpet, if (at > 0) at else id, fileId.orEmpty(), imageUri != null, start.length < text.length)
+    }
+}
+
+private const val ABOUT_CHARS = 300
 
 /** A user message queued for delivery (persisted outbox — survives restarts and offline gaps). */
 @Serializable
-data class QueuedMsg(val id: Long, val text: String, val ts: Long)
+data class QueuedMsg(val id: Long, val text: String, val ts: Long, val about: About? = null)
 
 /** A file Crumpet sent us (chart, progress photos, app preview…), fetched from the brain's
  *  GET /file/<id> and stored locally — app-local like [SentImage], since the brain's history
@@ -248,6 +273,7 @@ data class InboxFile(
         fileId = id,
         fileName = name,
         mime = mime,
+        at = ts,
     )
 }
 

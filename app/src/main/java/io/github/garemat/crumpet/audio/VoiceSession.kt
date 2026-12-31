@@ -6,6 +6,7 @@ import io.github.garemat.crumpet.assist.LockFace
 import io.github.garemat.crumpet.assist.ScreenShare
 import io.github.garemat.crumpet.assist.TranscribeService
 import io.github.garemat.crumpet.car.Car
+import io.github.garemat.crumpet.data.About
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -98,7 +99,8 @@ object VoiceSession {
     /** First tap records, second tap sends. The finished turn's chat lines arrive via the
      *  `exchange` frame (the brain doesn't skip the asker for /voice — this surface writes
      *  no chat lines itself). Callers gate this behind the RECORD_AUDIO grant. */
-    fun toggle(context: Context) {
+    /** [about]: the older message this replies to, looked at when it is sent. */
+    fun toggle(context: Context, about: () -> About? = { null }) {
         when (_state.value) {
             VoiceState.Idle -> {
                 _note.value = null
@@ -107,7 +109,7 @@ object VoiceSession {
                 if (recorder.start(check::add)) _state.value = VoiceState.Recording
                 else _note.value = "Couldn't open the microphone."
             }
-            VoiceState.Recording -> send(context.applicationContext)
+            VoiceState.Recording -> send(context.applicationContext, about())
             // Barge-in-lite: a tap while Crumpet is speaking shuts him up (the reply
             // text is already in the chat thread). Next tap records as normal.
             VoiceState.Speaking -> interrupt()
@@ -135,7 +137,7 @@ object VoiceSession {
         _state.value = VoiceState.Idle
     }
 
-    private fun send(app: Context) {
+    private fun send(app: Context, about: About?) {
         turnJob = scope.launch {
             val wav = withContext(Dispatchers.IO) { recorder.stop() }
             dictation?.close()
@@ -144,7 +146,7 @@ object VoiceSession {
                 _state.value = VoiceState.Idle  // fumbled tap — too short to be speech
                 return@launch
             }
-            turn(app, wav)
+            turn(app, wav, about)
         }
     }
 
@@ -188,13 +190,13 @@ object VoiceSession {
     }
 
     /** Send what was said; if the brain wants the screen for it, send that too. */
-    private suspend fun ask(app: Context, base: String, tok: String, wav: ByteArray, over: String = "", sure: Boolean = false): VoiceResult =
+    private suspend fun ask(app: Context, base: String, tok: String, wav: ByteArray, over: String = "", sure: Boolean = false, about: About? = null): VoiceResult =
         withContext(Dispatchers.IO) {
             val screen = ScreenShare.status()
             val refused = screen != ScreenShare.NONE && screen != ScreenShare.AVAILABLE
             val r = Net.voice(base, tok, wav, stream = true, screen = screen,
                 screenDetail = if (refused) ScreenShare.detail() else "", interject = over, ears = ears, sure = sure,
-                locked = CrumpetInteractionService.needsUnlocking(app), car = Car.connected)
+                locked = CrumpetInteractionService.needsUnlocking(app), car = Car.connected, about = about)
             // The brain heard a question about the screen: only now does the screenshot leave.
             r.needScreen?.let { id ->
                 Net.voiceScreen(base, tok, id, ScreenShare.jpeg() ?: error("the screenshot is gone"))
@@ -204,7 +206,7 @@ object VoiceSession {
             if (it.ok) _heard.value = it.heard  // not what it turned away: that may be someone else
         }
 
-    private suspend fun turn(app: Context, wav: ByteArray) {
+    private suspend fun turn(app: Context, wav: ByteArray, about: About? = null) {
         _heard.value = ""
         _state.value = VoiceState.Thinking
         val (base, tok, _) = Prefs(app).config()
@@ -212,7 +214,7 @@ object VoiceSession {
         // flagged. `adb logcat -s VoiceTiming` shows the whole chain across both halves.
         val t0 = android.os.SystemClock.elapsedRealtime()
         val result = runCatching {
-            ask(app, base, tok, wav)
+            ask(app, base, tok, wav, about = about)
         }.getOrElse { e ->
             // A deliberate interrupt() — die quietly, never surface a note for it.
             // (runCatching swallows CancellationException; rethrowing keeps the
