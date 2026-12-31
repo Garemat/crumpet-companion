@@ -60,6 +60,9 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
 - **Swipe to reply** (`ui/components/ReplyTo.kt`): his messages pull right, the user's own left. `ChatLine.asAbout()` says which message (`About`: its start, whose, roughly when), sent
   as `about` on a `message` frame and `/attach`, and as the `X-Crumpet-About` header on `/voice`. The brain finds the message itself and decides who may see it (`core/quote.py`):
   never send more of it than that from here. `history` and `exchange` bring `about` back for the bubble.
+- **Threads** (`ui/Threads.kt`, `ui/screens/ThreadView.kt`): a line's `row` and `thread` are the brain's numbers. The chat stays in time order; "2 replies" under a thread's first
+  exchange opens just that thread, fetched whole from `GET /thread/<id>`. His answers carry what they're to (`reply.to` = the outbox id, `push.about`), shown only when it isn't plain
+  from what's right above (`Threads.quoted`). An older brain sends none of it.
 - Voice (PTT): WAV → `POST /voice?stream=pcm` → `{ok, heard, tts_id, stream: true}` returned right
   after STT; `GET /tts/<id>` is then chunked raw PCM16 mono (`X-Sample-Rate`) whose bytes arrive
   WHILE the brain generates — `audio/PcmStreamPlayer.kt` plays them live (AudioTrack MODE_STREAM,

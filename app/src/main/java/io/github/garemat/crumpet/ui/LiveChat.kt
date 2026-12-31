@@ -32,10 +32,10 @@ object LiveChat {
 
     /** The turn is over: the real lines take the live ones' place, even if the next turn has already begun. */
     fun finish(lines: List<ChatLine>, id: String?, user: String?, reply: String?, source: String?,
-               about: About? = null, at: Long = 0L): List<ChatLine> {
+               about: About? = null, at: Long = 0L, row: Long = 0L, thread: Long = 0L, to: Long? = null): List<ChatLine> {
         val real = listOfNotNull(
-            user?.takeIf { it.isNotBlank() }?.let { ChatLine(false, it, source, at = at, about = about) },
-            reply?.takeIf { it.isNotBlank() }?.let { ChatLine(true, it, source, at = at) },
+            user?.takeIf { it.isNotBlank() }?.let { ChatLine(false, it, source, id = to ?: 0L, at = at, about = about, row = row, thread = thread) },
+            reply?.takeIf { it.isNotBlank() }?.let { ChatLine(true, it, source, at = at, row = row, thread = thread) },
         )
         val at = if (id == null) -1 else lines.indexOfFirst { it.live == id }
         if (at < 0) return lines + real

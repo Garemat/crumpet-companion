@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,6 +57,7 @@ import io.github.garemat.crumpet.data.ChatLine
 import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.LiveChat
+import io.github.garemat.crumpet.ui.Threads
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
 import io.github.garemat.crumpet.ui.components.PictureViewer
 import io.github.garemat.crumpet.ui.components.Quoted
@@ -174,18 +175,29 @@ fun ChatScreen(vm: AppViewModel) {
         val typing = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
         val scope = rememberCoroutineScope()
+        var thread by remember { mutableStateOf<Long?>(null) }  // the one being looked at by itself
+        fun reply(to: ChatLine) {
+            vm.replyTo(to)
+            typing.requestFocus()
+            keyboard?.show()
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(chat) { line ->
-                SwipeToReply(line, onReply = { vm.replyTo(it); typing.requestFocus(); keyboard?.show() }) {
-                    Bubble(line, onFileTap = vm::saveToDownloads, onPicture = { looking = it }, onQuoted = { about ->
-                        chat.find(about).takeIf { it >= 0 }?.let { at -> scope.launch { listState.animateScrollToItem(at) } }
-                    })
+            itemsIndexed(chat) { i, line ->
+                SwipeToReply(line, onReply = ::reply) {
+                    Bubble(line, Threads.quoted(chat, i), Threads.replies(chat, i), onFileTap = vm::saveToDownloads, onPicture = { looking = it }, onQuoted = { about ->
+                        val at = chat.find(about)
+                        // It may be further back than the chat goes, but its thread has it.
+                        if (at >= 0) scope.launch { listState.animateScrollToItem(at) } else if (line.thread > 0) thread = line.thread
+                    }, onThread = { thread = line.row })
                 }
             }
+        }
+        thread?.let { first ->
+            ThreadView(vm, first, onReply = { thread = null; reply(it) }, onPicture = { looking = it }, onClose = { thread = null })
         }
 
         // A file picked but not yet sent — staged so you can type a question first, then Send.
@@ -302,7 +314,10 @@ private fun fileLabel(ctx: android.content.Context, uri: android.net.Uri): Strin
 }
 
 @Composable
-private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}, onPicture: (ChatLine) -> Unit = {}, onQuoted: (About) -> Unit = {}) {
+internal fun Bubble(
+    line: ChatLine, quoted: About? = null, replies: Int = 0, onFileTap: (ChatLine) -> Unit = {}, onPicture: (ChatLine) -> Unit = {},
+    onQuoted: (About) -> Unit = {}, onThread: () -> Unit = {},
+) = Column(Modifier.fillMaxWidth(), horizontalAlignment = if (line.fromCrumpet) Alignment.Start else Alignment.End) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (line.fromCrumpet) Arrangement.Start else Arrangement.End,
@@ -325,8 +340,8 @@ private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}, onPicture
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
             Column {
-                line.about?.let {
-                    Quoted(it, onTap = { onQuoted(it) })
+                quoted?.let {
+                    Quoted(it, ink, onTap = { onQuoted(it) })
                     Spacer(Modifier.height(8.dp))
                 }
                 line.imageUri?.let { path ->
@@ -387,5 +402,15 @@ private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}, onPicture
                 }
             }
         }
+    }
+    if (replies > 0) {
+        Text(
+            if (replies == 1) "1 reply" else "$replies replies",
+            color = Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClickLabel = "See just these", onClick = onThread)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        )
     }
 }

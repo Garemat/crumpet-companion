@@ -57,9 +57,10 @@ async def chat(request):
     ws = web.WebSocketResponse()
     await ws.prepare(request)
     phones.append(ws)
+    waiting = []
     seen["tokens"].append(request.query.get("token") or request.headers.get("Authorization", ""))
     await ws.send_json(dict(type="history", messages=[
-        dict(role=r, text=t, source="app", ts=day(0, "T08:00:00")) for r, t in HISTORY + dropped]))
+        dict(role=r, text=t, source="app", ts=day(0, "T08:00:00"), row=(1, 1, 2, 3, 3)[n], thread=0) for n, (r, t) in enumerate(HISTORY + dropped)]))
     async for msg in ws:
         frame = json.loads(msg.data)
         if frame["type"] in ("phone", "alarm", "ringing"):
@@ -83,13 +84,23 @@ async def chat(request):
             seen["about"].append(frame.get("about"))
             if frame["text"].startswith("privately"):
                 await ws.send_json(dict(type="private", seconds=600))
-            await ws.send_json(dict(type="reply", text="Heard you: " + frame["text"]))
+            waiting.append(frame)
+            if frame["text"] == "slow one":  # he's still on it when the next comes
+                continue
+            for x in waiting:
+                await ws.send_json(dict(type="reply", text="Heard you: " + x["text"], to=x["id"], row=100 + len(seen["about"]), thread=1 if x.get("about") else 0))
+            waiting.clear()
             if frame["text"] == "talk":  # as if by voice: it shows up while it's happening
                 await ws.send_json(dict(type="live", id="t1", source="app-voice", user="is it raining"))
                 await ws.send_json(dict(type="live", id="t1", source="app-voice", reply="Only a drizzle."))
                 await asyncio.sleep(9)
                 await ws.send_json(dict(type="exchange", id="t1", source="app-voice", user="is it raining", reply="Only a drizzle. Take a coat."))
     return ws
+
+
+async def thread(_):
+    said = [("user", HISTORY[0][1], 1), ("crumpet", HISTORY[1][1], 1), ("user", "gone from the chat", 50), ("user", "why thirty", 102), ("crumpet", "Heard you: why thirty", 102)]
+    return web.json_response(dict(messages=[dict(role=r, text=t, source="app", ts=day(0, "T08:00:00"), row=n, thread=1) for r, t, n in said]))
 
 
 async def do(request):
@@ -292,6 +303,7 @@ async def everything_else(_):
 def app():
     a = web.Application()
     a.router.add_get("/chat", chat)
+    a.router.add_get("/thread/{id}", thread)
     a.router.add_get("/calendar", calendar)
     a.router.add_post("/calendar/busy", busy)
     a.router.add_get("/transcripts", transcripts)

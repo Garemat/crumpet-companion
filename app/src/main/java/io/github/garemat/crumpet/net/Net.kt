@@ -2,6 +2,8 @@ package io.github.garemat.crumpet.net
 
 import io.github.garemat.crumpet.audio.Saying
 import io.github.garemat.crumpet.data.About
+import io.github.garemat.crumpet.data.HistMsg
+import io.github.garemat.crumpet.data.ThreadMessages
 import io.github.garemat.crumpet.data.AttachResult
 import io.github.garemat.crumpet.data.BusyBody
 import io.github.garemat.crumpet.data.CalCreateBody
@@ -282,6 +284,12 @@ object Net {
     private suspend fun memoryAnswer(resp: HttpResponse): MemoryMap {
         check(resp.status.value in listOf(200, 409, 422)) { "memory ${resp.status.value}" }
         return resp.body()
+    }
+
+    suspend fun thread(base: String, token: String, first: Long): List<HistMsg> {
+        val resp = client.get("$base/thread/$first") { header("X-Crumpet-Token", token); timeout { requestTimeoutMillis = 15_000 } }
+        check(resp.status.value == 200) { "thread ${resp.status.value}" }
+        return resp.body<ThreadMessages>().messages
     }
 
     // ---- attachment (photo / PDF / doc) → /attach ----
