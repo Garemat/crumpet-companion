@@ -38,7 +38,7 @@ data class PresenceBatch(val events: List<io.github.garemat.crumpet.geo.Presence
 data class PresenceResult(val ok: Boolean = false, val counts: Map<String, Int> = emptyMap())
 
 @Serializable
-data class AttachResult(val ok: Boolean = false, val reply: String = "")
+data class AttachResult(val ok: Boolean = false, val reply: String = "", val row: Long = 0L, val thread: Long = 0L)
 
 /** POST /voice response. [ok]=false + [error] covers the brain's junk-transcript guard
  *  ("nothing heard"); [ttsId] is null when synthesis failed (text reply still stands).
@@ -107,7 +107,10 @@ data class InFrame(
     val query: String? = null,                 // action navigate: destination (plain text, never a URI)
     val screen: String? = null,                // push: where tapping it should land (a MainActivity route)
     val control: String? = null,               // action media: play | pause | next | prev
-    val about: About? = null,                  // exchange: the older message the user's side replies to
+    val about: About? = null,                  // exchange: the older message the user's side replies to. push: the one it's news about
+    val to: Long? = null,                      // reply / exchange: the outbox id of the message it answers
+    val row: Long = 0L,                        // reply / exchange / push: see ChatLine
+    val thread: Long = 0L,
     val saying: String? = null,                // live: the sentence he says next...
     val at: Long = 0,                          // ...and the samples of sound before it
     val again: Boolean = false,                // received: he had it already, from before the connection dropped
@@ -218,7 +221,11 @@ data class MemoryLine(val a: Int, val b: Int, val weight: Float = 1f)
 data class MemoryAct(@SerialName("do") val action: String, val stamp: String, val value: String)
 
 @Serializable
-data class HistMsg(val role: String, val text: String, val source: String? = null, val ts: String? = null, val about: About? = null)
+data class HistMsg(val role: String, val text: String, val source: String? = null, val ts: String? = null, val about: About? = null,
+                   val row: Long = 0L, val thread: Long = 0L)
+
+@Serializable
+data class ThreadMessages(val messages: List<HistMsg> = emptyList())
 
 /** A chat line in the UI. [imageUri] = a LOCAL file path for an image the user sent (never synced
  *  from the brain); shown as a thumbnail for human context. Serializable because the last ~100
@@ -237,7 +244,9 @@ data class ChatLine(
     val mime: String? = null,
     val live: String? = null,     // a voice turn still going on: replaced by its exchange frame
     val at: Long = 0L,            // roughly when, epoch millis (0: not known)
-    val about: About? = null,     // the older message it replies to
+    val about: About? = null,     // the message it replies to, or his answers: [ui.Threads] says when that's worth showing
+    val row: Long = 0L,           // the exchange it's part of, by the brain's number...
+    val thread: Long = 0L,        // ...and the one its thread began with (0: not in one)
 ) {
     /** Can it be replied to? Not one he hasn't had yet, or is still saying. */
     val canReply: Boolean get() = live == null && !pending && (text.isNotBlank() || fileId != null || imageUri != null)

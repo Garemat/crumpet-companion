@@ -7,6 +7,8 @@ import io.github.garemat.crumpet.data.AgendaItem
 import io.github.garemat.crumpet.data.CalEvent
 import io.github.garemat.crumpet.data.CalMutation
 import io.github.garemat.crumpet.data.About
+import io.github.garemat.crumpet.data.AttachResult
+import io.github.garemat.crumpet.data.HistMsg
 import io.github.garemat.crumpet.data.ChatLine
 import io.github.garemat.crumpet.data.FileInbox
 import io.github.garemat.crumpet.data.HealthSnapshot
@@ -332,6 +334,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _spotifyMsg.value = said
     }
 
+    /** The whole of a thread, or null if he can't be reached: then there's only what's in the chat. */
+    suspend fun thread(first: Long): List<HistMsg>? {
+        val (base, tok, _) = prefs.config()
+        return runCatching { withContext(Dispatchers.IO) { Net.thread(base, tok, first) } }.getOrNull()
+    }
+
     fun sendChat(text: String) {
         if (text.isBlank()) return
         val id = System.currentTimeMillis()
@@ -371,8 +379,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             localPath?.let { prefs.addSentImage(SentImage(marker, it, System.currentTimeMillis())) }
         }
 
+        val id = System.currentTimeMillis()
         updateChat {
             it + ChatLine(
+                id = id,
                 fromCrumpet = false,
                 text = if (isImage) caption else (caption.ifBlank { "Sent" }) + " 📎 $name",
                 imageUri = localPath,
@@ -381,14 +391,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         _thinking.value = true
-        val reply = withContext(Dispatchers.IO) {
+        val got = withContext(Dispatchers.IO) {
             runCatching {
                 val (base, tok, _) = prefs.config()
-                Net.attach(base, tok, caption, name, mime, bytes, about).reply
-            }.getOrElse { e -> "Couldn't send that attachment: ${e.message?.take(80) ?: "error"}" }
+                Net.attach(base, tok, caption, name, mime, bytes, about)
+            }.getOrElse { e -> AttachResult(false, "Couldn't send that attachment: ${e.message?.take(80) ?: "error"}") }
         }
         _thinking.value = false
-        updateChat { it + ChatLine(true, reply, at = System.currentTimeMillis()) }
+        updateChat { Threads.answered(it, got.reply, id, got.row, got.thread, System.currentTimeMillis()) }
     }
 
     private fun saveLocalImage(ctx: android.content.Context, bytes: ByteArray): String? = runCatching {
@@ -399,7 +409,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }.getOrNull()
 
     /** sqlite datetime('now') from conversation_log — UTC "YYYY-MM-DD HH:MM:SS" → epoch millis. */
-    private fun parseTs(ts: String?): Long? = runCatching {
+    internal fun parseTs(ts: String?): Long? = runCatching {
         java.time.LocalDateTime.parse(ts!!.trim().replace(" ", "T"))
             .toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
     }.getOrNull()
@@ -471,9 +481,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun handleFrame(f: InFrame) {
         when (f.type) {
-            "reply" -> f.text?.let { t -> updateChat { it + ChatLine(true, t, at = System.currentTimeMillis()) } }
+            "reply" -> f.text?.let { t -> updateChat { Threads.answered(it, t, f.to, f.row, f.thread, System.currentTimeMillis()) } }
             "push" -> f.text?.let { t ->
-                updateChat { it + ChatLine(true, t, at = System.currentTimeMillis()) }
+                updateChat { it + ChatLine(true, t, at = System.currentTimeMillis(), about = f.about, row = f.row, thread = f.thread) }
                 f.pushId?.let { id -> if (chatActive) { Net.read(id) } else pendingReads.add(id) }
             }
             // A file offer (chart/photos/preview). Fetch-and-store via the shared inbox
@@ -498,7 +508,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // A turn finished on ANOTHER channel (Discord/voice/another device) — append it live
             // so the one thread stays current without waiting for a reconnect's history sync.
             // (The brain never sends us our own turns: the asker only gets `reply`.)
-            "exchange" -> updateChat { lines -> LiveChat.finish(lines, f.liveId, f.user, f.reply, f.source, f.about, System.currentTimeMillis()) }
+            "exchange" -> updateChat { lines -> LiveChat.finish(lines, f.liveId, f.user, f.reply, f.source, f.about, System.currentTimeMillis(), f.row, f.thread, f.to) }
             "history" -> f.messages?.let { hs ->
                 // Re-attach locally-stored image thumbnails to the user's image-send lines (the
                 // brain echoes them as "<caption> [+N image(s)]"). Match each stored image once,
@@ -511,10 +521,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         if (i >= 0) {
                             val img = sent.removeAt(i)
                             val cleaned = m.text.substringBeforeLast(" [+").substringBeforeLast("[+").trim()
-                            return@map ChatLine(false, cleaned, m.source, imageUri = img.path, at = parseTs(m.ts) ?: 0L, about = m.about)
+                            return@map ChatLine(false, cleaned, m.source, imageUri = img.path, at = parseTs(m.ts) ?: 0L, about = m.about, row = m.row, thread = m.thread)
                         }
                     }
-                    ChatLine(crumpet, m.text, m.source, at = parseTs(m.ts) ?: 0L, about = m.about)
+                    ChatLine(crumpet, m.text, m.source, at = parseTs(m.ts) ?: 0L, about = m.about, row = m.row, thread = m.thread)
                 }
                 // Received files are app-local too (history can't carry them) — weave them back
                 // in by time. Server ts is sqlite UTC "YYYY-MM-DD HH:MM:SS"; files older than

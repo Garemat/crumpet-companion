@@ -765,6 +765,21 @@ def reply_to(words):
     check(second is None and not see("Replying to", 0), "and the message after that isn't a reply")
     check(sum("30%" in text for text, *_ in screen()) >= 1, "the chat shows what it was a reply to")
     shot("replied")
+    keyboard_away()
+    if check(box := see("2 replies", 4), "the message it began with counts its replies"):
+        tap(box)
+        check(see("gone from the chat", 6) and see("Heard you: why thirty", 2), "a tap shows the whole of just that thread")
+        check(not see("never mind", 0), "and nothing else")
+        shot("thread")
+        sh("input", "keyevent", "4")
+        check(see("Heard you: never mind", 4), "and back is the chat")
+    for text in ("slow%sone", "quick%sone"):
+        tap([b for _, kind, b in screen() if kind.endswith("EditText")][-1])
+        sh("input", "text", text)
+        tap(see("Send", 4))
+    see("Heard you: quick one")
+    check(sum(text == "slow one" for text, *_ in screen()) == 2, "with two asked at once, his answer says which it's to")
+    shot("quoted")
 
 
 def main():

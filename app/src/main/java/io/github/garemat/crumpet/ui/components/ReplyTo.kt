@@ -45,7 +45,6 @@ import io.github.garemat.crumpet.data.About
 import io.github.garemat.crumpet.data.ChatLine
 import io.github.garemat.crumpet.ui.theme.Green
 import io.github.garemat.crumpet.ui.theme.Muted
-import io.github.garemat.crumpet.ui.theme.OnBright
 import io.github.garemat.crumpet.ui.theme.SurfaceHigh
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -119,7 +118,7 @@ fun ReplyingTo(line: ChatLine, onCancel: () -> Unit) {
 
 /** In the bubble: what it replied to. A tap goes there. */
 @Composable
-fun Quoted(about: About, onTap: () -> Unit) {
+fun Quoted(about: About, ink: Color, onTap: () -> Unit) {
     Column(
         Modifier
             .clip(RoundedCornerShape(10.dp))
@@ -127,8 +126,8 @@ fun Quoted(about: About, onTap: () -> Unit) {
             .clickable(onClickLabel = "Go to that message", onClick = onTap)
             .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
-        Text(if (about.mine) "You" else "Crumpet", color = OnBright, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(about.shown().replace("**", ""), color = OnBright, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(if (about.mine) "You" else "Crumpet", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(about.shown().replace("**", ""), color = ink, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
