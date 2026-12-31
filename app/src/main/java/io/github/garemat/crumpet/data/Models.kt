@@ -145,11 +145,11 @@ data class InboxCard(
     val theirs: String = "", val his: String = "", val why: String = "", val buttons: List<InboxButton> = emptyList(),
 )
 
-/** [input] set = ask for words first, starting from it. [link] set = open that instead. */
+/** [input] set = ask for words first, starting from it. [link] set = open that instead. [app] set = fetch that app from him and install it. */
 @Serializable
 data class InboxButton(
     @SerialName("do") val action: String, val label: String, val main: Boolean = false,
-    val input: String? = null, val hint: String = "", val link: String? = null,
+    val input: String? = null, val hint: String = "", val link: String? = null, val app: String? = null,
 )
 
 @Serializable

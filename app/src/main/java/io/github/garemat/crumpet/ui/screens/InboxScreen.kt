@@ -58,6 +58,7 @@ fun InboxScreen(vm: InboxViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val said by vm.said.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val fetched by vm.fetched.collectAsStateWithLifecycle()
     var writing by remember { mutableStateOf<Pair<InboxCard, InboxButton>?>(null) }
     val context = LocalContext.current
     LifecycleResumeEffect(Unit) {
@@ -80,12 +81,14 @@ fun InboxScreen(vm: InboxViewModel) {
         }
         now?.items?.forEach { card ->
             key(card.id) {
-                Card(card, working = busy == card.id, enabled = busy == null) { button ->
+                Card(card, working = busy == card.id, fetched = fetched, enabled = busy == null) { button ->
                     val link = button.link
                     when {
+                        button.app != null -> vm.install(card, button.app)
                         link != null -> if (link.startsWith("https://discord.com/") || SpotifyWake.isPage(link)) {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
-                        }
+                                .onFailure { vm.cantOpen() }
+                        } else vm.cantOpen()
                         button.input != null -> writing = card to button
                         else -> vm.press(card, button)
                     }
@@ -116,7 +119,7 @@ fun InboxScreen(vm: InboxViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Card(card: InboxCard, working: Boolean, enabled: Boolean, onPress: (InboxButton) -> Unit) {
+private fun Card(card: InboxCard, working: Boolean, fetched: Float?, enabled: Boolean, onPress: (InboxButton) -> Unit) {
     SoftCard {
         Text(card.title, color = Ink, style = MaterialTheme.typography.titleMedium)
         if (card.who.isNotBlank()) Text(card.who, color = Muted, fontSize = 14.sp)
@@ -132,7 +135,9 @@ private fun Card(card: InboxCard, working: Boolean, enabled: Boolean, onPress: (
             Text("Why he's asking: ${card.why}", color = Muted, fontSize = 14.sp)
         }
         Spacer(Modifier.height(14.dp))
-        if (working) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green, trackColor = SurfaceHigh)
+        if (working && fetched != null && fetched > 0f) {
+            LinearProgressIndicator({ fetched }, Modifier.fillMaxWidth(), color = Green, trackColor = SurfaceHigh)
+        } else if (working) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green, trackColor = SurfaceHigh)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             card.buttons.forEach { b ->
                 if (b.main) {

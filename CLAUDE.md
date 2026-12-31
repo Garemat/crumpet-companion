@@ -148,4 +148,5 @@ per-event reminder notifications are deliberately deferred (the user parked "ala
 
 - **Inbox** (`ui/InboxViewModel.kt`, `InboxScreen.kt`): the brain words the cards and picks the buttons (`core/inbox.py` there), the app only draws
   them, so new kinds need no release. A press sends the card's `stamp` back; a changed card does nothing. Never stored on the phone.
+  A button with `app` downloads that app from the brain (`/admin/app/<file>`) and hands it to Android's installer. A link it doesn't know says so.
 - **Permissions** live in one place, `ui/components/SetupCard.kt`: add a new one to `Need` and it joins the run-through. It only shows what's missing.

@@ -1,6 +1,7 @@
 """A pretend Crumpet for the release check: made-up chat and calendar on port 8810, and a record of what the app did."""
 import asyncio
 import json
+import sys
 from datetime import date, timedelta
 
 from aiohttp import web
@@ -23,6 +24,8 @@ CARDS = [
                                               dict(do="drop", label="Don't send")]),
     dict(id="note-1", stamp="s2", title="Remember this about Alex?", about="can't stand olives", why="may be a joke",
          buttons=[dict(do="quiet", label="Keep to yourself", main=True), dict(do="drop", label="Forget it")]),
+    dict(id="release-1", stamp="s3", title="Release Garden Planner?", who="Test build 1, all checks passed", about="Show the beds",
+         buttons=[dict(do="release", label="Release it", main=True), dict(do="install", label="Try it first", app="77")]),
 ]
 seen = {"tokens": [], "messages": [], "pressed": [], "discord": True, "sound": 0, "ended": 0, "renamed": []}
 
@@ -126,6 +129,13 @@ async def press(request):
     seen["pressed"].append([card["id"], said["do"], said["words"]])
     CARDS.remove(card)
     return inbox("Sent to Sam.")
+
+
+async def an_app(request):
+    """The app an Inbox card offers: whatever check.py was told to use."""
+    if request.headers.get("X-Crumpet-Token") is None or request.match_info["file"] != "77" or len(sys.argv) < 2:
+        return web.Response(status=404)
+    return web.FileResponse(sys.argv[1])
 
 
 async def spotify(request):
@@ -254,6 +264,7 @@ def app():
     a.router.add_post("/transcripts/{id}/{act}", transcript_act)
     a.router.add_get("/admin/inbox", lambda _: asyncio.sleep(0, inbox()))
     a.router.add_post("/admin/inbox/{id}", press)
+    a.router.add_get("/admin/app/{file}", an_app)
     a.router.add_post("/admin/switch/{id}", flip)
     a.router.add_get("/admin/spotify", spotify)
     a.router.add_post("/admin/spotify", spotify)
