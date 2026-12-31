@@ -718,7 +718,7 @@ def use_it():
     sh("am", "force-stop", PACKAGE)
     before = len(brain()["tokens"])
     launch()
-    check(see("Got that one."), "it opens again from cold, on his latest message")
+    check(see("The garden plan"), "it opens again from cold, on his latest message")
     for _ in range(20):
         if len(brain()["tokens"]) > before:
             break
