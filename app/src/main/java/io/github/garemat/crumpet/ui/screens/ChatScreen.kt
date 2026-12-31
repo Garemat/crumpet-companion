@@ -53,6 +53,7 @@ import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.LiveChat
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
+import io.github.garemat.crumpet.ui.components.PictureViewer
 import io.github.garemat.crumpet.ui.components.crumpetMood
 import io.github.garemat.crumpet.ui.inlineMarkdown
 import io.github.garemat.crumpet.ui.theme.Surface
@@ -73,6 +74,13 @@ fun ChatScreen(vm: AppViewModel) {
     val connected by vm.connected.collectAsStateWithLifecycle()
     val voiceState by vm.voiceState.collectAsStateWithLifecycle()
     val voiceNote by vm.voiceNote.collectAsStateWithLifecycle()
+    var looking by remember { mutableStateOf<ChatLine?>(null) }  // the picture being seen bigger
+    looking?.let { line ->
+        PictureViewer(
+            line.imageUri.orEmpty(), line.text.ifBlank { "Picture" },
+            onSave = if (line.fileId != null) ({ vm.saveToDownloads(line) }) else null, onClose = { looking = null },
+        )
+    }
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     var didInitialScroll by remember { mutableStateOf(false) }
@@ -157,7 +165,7 @@ fun ChatScreen(vm: AppViewModel) {
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(chat) { line -> Bubble(line, onFileTap = vm::saveToDownloads) }
+            items(chat) { line -> Bubble(line, onFileTap = vm::saveToDownloads, onPicture = { looking = it }) }
         }
 
         // A file picked but not yet sent — staged so you can type a question first, then Send.
@@ -272,7 +280,7 @@ private fun fileLabel(ctx: android.content.Context, uri: android.net.Uri): Strin
 }
 
 @Composable
-private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}) {
+private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}, onPicture: (ChatLine) -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (line.fromCrumpet) Arrangement.Start else Arrangement.End,
@@ -304,10 +312,7 @@ private fun Bubble(line: ChatLine, onFileTap: (ChatLine) -> Unit = {}) {
                             .widthIn(max = 220.dp)
                             .heightIn(max = 260.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            // Received images (charts, progress photos) save on tap.
-                            .let { m ->
-                                if (line.fileId != null) m.clickable { onFileTap(line) } else m
-                            },
+                            .clickable(onClickLabel = "See it bigger") { onPicture(line) },
                     )
                     if (line.text.isNotBlank()) Spacer(Modifier.height(8.dp))
                 }

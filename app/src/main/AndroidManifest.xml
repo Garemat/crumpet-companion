@@ -103,6 +103,14 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:theme="@style/Theme.Crumpet" />
 
+        <!-- One of his apps, running on a phone on the PC. -->
+        <activity
+            android:name=".ui.LiveActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/Theme.Crumpet"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Him over the lock screen, when he's called while the phone is locked. -->
         <activity
             android:name=".ui.LockFaceActivity"
