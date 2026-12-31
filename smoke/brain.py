@@ -3,6 +3,7 @@ import asyncio
 import json
 import struct
 import sys
+import urllib.parse
 import zlib
 from datetime import date, timedelta
 
@@ -29,7 +30,7 @@ CARDS = [
     dict(id="release-1", stamp="s3", title="Release Garden Planner?", who="Test build 1, all checks passed", about="Show the beds",
          buttons=[dict(do="release", label="Release it", main=True), dict(do="live", label="Try it here"), dict(do="install", label="Try it first", app="77")]),
 ]
-seen = {"tokens": [], "messages": [], "pressed": [], "discord": True, "sound": 0, "ended": 0, "renamed": []}
+seen = {"tokens": [], "messages": [], "about": [], "pressed": [], "discord": True, "sound": 0, "ended": 0, "renamed": []}
 
 
 phones, answers = [], {}
@@ -79,6 +80,7 @@ async def chat(request):
                 continue
             taken.add(frame["id"])
             seen["messages"].append(frame["text"])
+            seen["about"].append(frame.get("about"))
             if frame["text"].startswith("privately"):
                 await ws.send_json(dict(type="private", seconds=600))
             await ws.send_json(dict(type="reply", text="Heard you: " + frame["text"]))
@@ -273,6 +275,7 @@ async def ear(request):
 
 async def voice(request):
     await request.read()
+    seen["spoken_about"] = json.loads(urllib.parse.unquote(request.headers.get("X-Crumpet-About", "null")))
     await asyncio.sleep(2)  # thinking
     return web.json_response(dict(ok=True, heard="put the kettle on", reply="On it.", end_conversation=True))
 

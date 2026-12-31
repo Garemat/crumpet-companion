@@ -1,5 +1,6 @@
 package io.github.garemat.crumpet.ui
 
+import io.github.garemat.crumpet.data.About
 import io.github.garemat.crumpet.data.ChatLine
 
 /** A voice turn in the chat while it's going on: what he heard, then his answer as he says it. */
@@ -30,10 +31,11 @@ object LiveChat {
     }
 
     /** The turn is over: the real lines take the live ones' place, even if the next turn has already begun. */
-    fun finish(lines: List<ChatLine>, id: String?, user: String?, reply: String?, source: String?): List<ChatLine> {
+    fun finish(lines: List<ChatLine>, id: String?, user: String?, reply: String?, source: String?,
+               about: About? = null, at: Long = 0L): List<ChatLine> {
         val real = listOfNotNull(
-            user?.takeIf { it.isNotBlank() }?.let { ChatLine(false, it, source) },
-            reply?.takeIf { it.isNotBlank() }?.let { ChatLine(true, it, source) },
+            user?.takeIf { it.isNotBlank() }?.let { ChatLine(false, it, source, at = at, about = about) },
+            reply?.takeIf { it.isNotBlank() }?.let { ChatLine(true, it, source, at = at) },
         )
         val at = if (id == null) -1 else lines.indexOfFirst { it.live == id }
         if (at < 0) return lines + real

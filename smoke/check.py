@@ -105,10 +105,14 @@ def launch(*extra):
     sh("am", "start", "-W", "-n", f"{PACKAGE}/io.github.garemat.crumpet.MainActivity", *extra)
 
 
-def tab(name):
-    if "mInputShown=true" in sh("dumpsys", "input_method"):  # some phones leave the keyboard up, over the tabs
+def keyboard_away():
+    if "mInputShown=true" in sh("dumpsys", "input_method"):
         sh("input", "keyevent", "4")
         time.sleep(.5)
+
+
+def tab(name):
+    keyboard_away()  # some phones leave it up, over the tabs
     box = see(name)
     if check(box, f"there is a {name} tab"):
         tap(box)
@@ -422,6 +426,7 @@ def use_it():
         if check(send, "Chat has a send button"):
             tap(send)
             check(see("Heard you: smoke test"), "a message gets a reply")
+            reply_to("30%")
             # A voice turn shows up while it's going on, and is then replaced by the finished one.
             tap([b for _, kind, b in screen() if kind.endswith("EditText")][-1])
             sh("input", "text", "talk")
@@ -442,6 +447,12 @@ def use_it():
         time.sleep(.5)
     picture()
     # Tapping to talk: the words show as they're said, and the tap still decides when it's over.
+    keyboard_away()
+    mine = see("drop after", 4)
+    if check(mine, "their own message is there"):
+        pull(mine, -500)
+        check(see("Replying to yourself", 4), "pulling it the other way replies to that")
+        keyboard_away()
     mic = see("Talk to Crumpet", 4)
     if check(mic, "Chat has a microphone"):
         tap(mic)
@@ -449,6 +460,8 @@ def use_it():
         shot("hearing")
         tap(see("Stop and send", 4))
         check(see("Talk to Crumpet", 8) and not see("put the kettle on and tell", 0), "and go once he's answered")
+        about = brain().get("spoken_about") or {}
+        check(about.get("text") == "drop after" and about["mine"] and not see("Replying to", 0), "a spoken reply says which message it's to")
     shot("chat")
     # Full screen: a tap on him listens, another stops him.
     if check(see("Full-screen Crumpet", 4), "Chat has a full-screen button"):
@@ -724,6 +737,34 @@ def use_it():
             break
         time.sleep(.5)
     check(len(brain()["tokens"]) > before, "it reconnects by itself")
+
+
+def pull(box, far):
+    x, y = (box[0] + box[2]) // 2, str((box[1] + box[3]) // 2)
+    sh("input", "swipe", str(x), y, str(x + far), y, "300")
+    time.sleep(.8)
+
+
+def reply_to(words):
+    """Pull one of his older messages to the right: the next message replies to it, and only the next."""
+    keyboard_away()  # it pushes the older messages up under the status bar
+    box = see(words)
+    pull(box, 60)
+    check(not see("Replying to", 0), "a nudge isn't a reply")
+    pull(box, 500)
+    if not check(see("Replying to Crumpet", 4), "pulling a message replies to it"):
+        return
+    shot("replying")
+    for text in ("why%sthirty", "never%smind"):
+        tap([b for _, kind, b in screen() if kind.endswith("EditText")][-1])
+        sh("input", "text", text)
+        tap(see("Send", 4))
+        see("Heard you: " + text.replace("%s", " "))
+    first, second = brain()["about"][-2:]
+    check(first and first["text"] == "Living room's at 30%." and first["mine"] is False and first["at"] > 0, "he's told which one")
+    check(second is None and not see("Replying to", 0), "and the message after that isn't a reply")
+    check(sum("30%" in text for text, *_ in screen()) >= 1, "the chat shows what it was a reply to")
+    shot("replied")
 
 
 def main():

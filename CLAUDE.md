@@ -57,6 +57,9 @@ All over the user's WireGuard VPN — no Firebase, no third-party services.
   thread live; the brain never sends us our own WS `message` turns, so no dedupe is needed. Our own
   PTT voice turns DO come back as `exchange` (source `app-voice`) by design — the voice surface
   writes no chat lines itself, so that frame is what lands them in the thread).
+- **Swipe to reply** (`ui/components/ReplyTo.kt`): his messages pull right, the user's own left. `ChatLine.asAbout()` says which message (`About`: its start, whose, roughly when), sent
+  as `about` on a `message` frame and `/attach`, and as the `X-Crumpet-About` header on `/voice`. The brain finds the message itself and decides who may see it (`core/quote.py`):
+  never send more of it than that from here. `history` and `exchange` bring `about` back for the bubble.
 - Voice (PTT): WAV → `POST /voice?stream=pcm` → `{ok, heard, tts_id, stream: true}` returned right
   after STT; `GET /tts/<id>` is then chunked raw PCM16 mono (`X-Sample-Rate`) whose bytes arrive
   WHILE the brain generates — `audio/PcmStreamPlayer.kt` plays them live (AudioTrack MODE_STREAM,
