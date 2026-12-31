@@ -8,6 +8,7 @@ import io.github.garemat.crumpet.data.InboxCard
 import io.github.garemat.crumpet.data.InboxState
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
+import io.github.garemat.crumpet.update.Updater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,10 @@ class InboxViewModel(app: Application) : AndroidViewModel(app) {
     private val _busy = MutableStateFlow<String?>(null)
     val busy = _busy.asStateFlow()
 
+    /** How much of an app has come down, 0 to 1; null when none is. */
+    private val _fetched = MutableStateFlow<Float?>(null)
+    val fetched = _fetched.asStateFlow()
+
     init {
         viewModelScope.launch { Net.connected.collect { if (it) refresh() } }
         viewModelScope.launch { Net.frames.collect { if (it.type == "push") refresh() } }
@@ -41,6 +46,30 @@ class InboxViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun flip(id: String, on: Boolean) = change(id) { base, token -> Net.inboxSwitch(base, token, id, on) }
+
+    /** Fetch the app a card offers, then Android asks about installing it. */
+    fun install(card: InboxCard, file: String) {
+        if (_busy.value != null) return
+        _busy.value = card.id
+        _said.value = null
+        _fetched.value = 0f
+        viewModelScope.launch {
+            try {
+                val (base, token, _) = prefs.config()
+                val context = getApplication<Application>()
+                Updater.install(context, Updater.downloadApp(context, base, token, file) { _fetched.value = it })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _said.value = "I couldn't download that app. Try again in a minute."
+            } finally {
+                _fetched.value = null
+                _busy.value = null
+            }
+        }
+    }
+
+    fun cantOpen() { _said.value = "This version of the app can't open that. Look for an update in Settings." }
 
     fun clearSaid() { _said.value = null }
 

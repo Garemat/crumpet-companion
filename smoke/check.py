@@ -471,7 +471,7 @@ def use_it():
     shot("calendar")
     # The Inbox: one yes, and a switch.
     tab("Today")
-    box = see("2 things need a yes or no")
+    box = see("3 things need a yes or no")
     if check(box, "Today says what's waiting"):
         tap(box)
         check(see("Friday works for me"), "the Inbox shows the whole reply")
@@ -479,6 +479,16 @@ def use_it():
         tap(next(b for text, _, b in screen() if text == "Send"))
         check(see("Sent to Sam"), "pressing Send says it's sent")
         check(brain()["pressed"] == [["mail-1", "send", ""]], "it sent that one, once")
+        # An app he's built, downloaded from him: Android's own installer has the last word.
+        tap(see("Try it first"))
+        check(wait_for(lambda: "packageinstaller" in sh("dumpsys", "activity", "activities").split("ResumedActivity", 1)[-1][:300], 25),
+              "an app he's built downloads, and Android asks about installing it")
+        shot("install")
+        sh("input", "keyevent", "4")
+        launch()
+        tab("Today")
+        tap(see("2 things need a yes or no"))
+        check(len(brain()["pressed"]) == 1, "trying it isn't releasing it")
         switch = [b for _, kind, b in screen() if kind.endswith("Switch") or kind.endswith("CheckBox")] or [see("Chatting on Discord")]
         w = int(re.search(r"(\d+)x", sh("wm", "size"))[1])
         row = see("Chatting on Discord")
@@ -690,7 +700,7 @@ def use_it():
 def main():
     shutil.rmtree(SHOTS, ignore_errors=True)
     SHOTS.mkdir()
-    server = subprocess.Popen([sys.executable, str(HERE / "brain.py")])
+    server = subprocess.Popen([sys.executable, str(HERE / "brain.py"), str(Path(args.apk).resolve())])
     try:
         adb("wait-for-device")
         # The app allows plain HTTP to the WireGuard address alone, so that address leads to the pretend brain (10.0.2.2 is this PC).

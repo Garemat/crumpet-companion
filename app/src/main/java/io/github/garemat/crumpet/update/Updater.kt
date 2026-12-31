@@ -65,38 +65,48 @@ object Updater {
             val asset = rel.assets.firstOrNull { it.name == ASSET }
                 ?: error("No $ASSET in release $tag")
 
-            val conn = (URL(asset.url).openConnection() as HttpURLConnection).apply {
-                setRequestProperty("Accept", "application/octet-stream")
-                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                instanceFollowRedirects = true   // follow to the signed asset URL (needs no auth)
-                connectTimeout = 30_000
-                readTimeout = 60_000
-            }
-            val code = conn.responseCode
-            if (code !in 200..299) error("Download failed (HTTP $code)")
-            val total = conn.contentLengthLong
-            val out = File(context.cacheDir, "crumpet-update.apk")
-            conn.inputStream.use { input ->
-                out.outputStream().use { sink ->
-                    val buf = ByteArray(DEFAULT_BUFFER_SIZE)
-                    var done = 0L
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        sink.write(buf, 0, n)
-                        done += n
-                        if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
-                    }
+            save(asset.url, mapOf("Accept" to "application/octet-stream", "X-GitHub-Api-Version" to "2022-11-28"),
+                File(context.cacheDir, "crumpet-update.apk"), onProgress)
+        }
+
+    /** One of our other apps, which an Inbox card offers as [file]: from Crumpet, so nobody signs in to GitHub here. */
+    suspend fun downloadApp(context: Context, base: String, token: String, file: String, onProgress: (Float) -> Unit): File =
+        withContext(Dispatchers.IO) {
+            save("$base/admin/app/$file", mapOf("X-Crumpet-Token" to token), File(context.cacheDir, "app-to-install.apk"), onProgress)
+        }
+
+    private fun save(from: String, headers: Map<String, String>, out: File, onProgress: (Float) -> Unit): File {
+        val conn = (URL(from).openConnection() as HttpURLConnection).apply {
+            headers.forEach { (name, value) -> setRequestProperty(name, value) }
+            instanceFollowRedirects = true   // GitHub's go to a signed URL (needs no auth)
+            connectTimeout = 30_000
+            readTimeout = 60_000
+        }
+        val code = conn.responseCode
+        if (code !in 200..299) error("Download failed (HTTP $code)")
+        val total = conn.contentLengthLong
+        conn.inputStream.use { input ->
+            out.outputStream().use { sink ->
+                val buf = ByteArray(DEFAULT_BUFFER_SIZE)
+                var done = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    sink.write(buf, 0, n)
+                    done += n
+                    if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
                 }
             }
-            // Validate: a real APK is a zip → starts with "PK". Anything else (an error page) is rejected.
-            val ok = out.length() > 100_000L && out.inputStream().use { it.read() == 0x50 && it.read() == 0x4B }
-            if (!ok) {
-                out.delete()
-                error("Downloaded file isn't a valid APK (got ${out.length()} bytes)")
-            }
-            out
         }
+        // Validate: a real APK is a zip → starts with "PK". Anything else (an error page) is rejected.
+        val ok = out.length() > 100_000L && out.inputStream().use { it.read() == 0x50 && it.read() == 0x4B }
+        if (!ok) {
+            val got = out.length()
+            out.delete()
+            error("Downloaded file isn't a valid APK (got $got bytes)")
+        }
+        return out
+    }
 
     /** Hand the APK to the system installer (the user confirms). */
     fun install(context: Context, apk: File) {
