@@ -761,9 +761,12 @@ def answer_card():
     check(see("Heard you: hmm") and see("About this card", 4), "if he can't use that, the next message is still for the card")
     check(wait_for(lambda: brain()["about"][-1]["card"] == "release-1" and brain()["about"][-1]["do"] == "change", 3), "he's told which card and which button")
     tap(see("Attach a photo or file", 4))
-    picture = see("garden", 10)
+    picture = see("garden.png", 20)  # the chat behind it has "garden" in it too
     if check(picture, "a picture can be picked to go with it"):
-        tap(picture)
+        for _ in range(3):  # Android's file picker ignores a touch that comes as it opens
+            tap(picture)
+            if see("Remove attachment", 6) or not (picture := see("garden.png", 1)):
+                break
         check(see("Remove attachment", 8) and see("About this card", 2), "and it's still about the card")
         write("bigger")
         check(see("On it, with your picture.", 10), "the words and the picture go together")
