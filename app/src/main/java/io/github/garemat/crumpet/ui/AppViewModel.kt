@@ -354,63 +354,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Send a picked file (photo / PDF / doc) to /attach with optional caption, and show the reply.
-     *  Images are also copied into app-local storage so their thumbnail shows in chat (never synced
-     *  from the brain). The local copy is keyed by the exact user-text the brain echoes in history,
-     *  so the thumbnail re-attaches after a reconnect/history reload. */
-    fun sendAttachment(uri: android.net.Uri, caption: String) = viewModelScope.launch {
+    /** Send what was picked (photos, PDFs, documents) to /attach with optional caption, and show the reply.
+     *  Pictures are also kept in app-local storage so they show in the chat (never synced from the brain).
+     *  [onNot]: nothing went, so the words and files are the user's to try again with. */
+    fun sendAttachments(uris: List<android.net.Uri>, caption: String, onNot: () -> Unit) = viewModelScope.launch {
         val ctx = getApplication<Application>()
-        val resolver = ctx.contentResolver
-        val name = queryName(ctx, uri)
-        val mime = resolver.getType(uri) ?: "application/octet-stream"
-        val isImage = mime.startsWith("image/")
-
-        val bytes = withContext(Dispatchers.IO) {
-            runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-        }
-        if (bytes == null) {
-            updateChat { it + ChatLine(true, "Couldn't read that file, sorry.") }
+        val files = try {
+            withContext(Dispatchers.IO) { Attachments.take(ctx, uris) }
+        } catch (e: Attachments.No) {
+            updateChat { it + ChatLine(true, e.message.orEmpty(), at = System.currentTimeMillis()) }
+            onNot()
             return@launch
         }
         val about = takeReply()  // not before it's known to be going
-
-        var localPath: String? = null
-        if (isImage) {
-            localPath = withContext(Dispatchers.IO) { saveLocalImage(ctx, bytes) }
-            // Marker = exactly what the brain logs for this turn, so history reload can re-match.
-            val marker = if (caption.isBlank()) "[+1 image(s)]" else "$caption [+1 image(s)]"
-            localPath?.let { prefs.addSentImage(SentImage(marker, it, System.currentTimeMillis())) }
-        }
-
+        val (pictures, others) = files.partition { it.isPicture }
+        val paths = pictures.map { it.file.absolutePath }
+        val shown = Attachments.shown(caption, others.map { it.name })
         val id = System.currentTimeMillis()
+        prefs.addSentImage(SentImage(if (others.isEmpty()) Attachments.marker(caption, pictures.size) else "", paths.firstOrNull().orEmpty(), id, paths.drop(1), shown = shown))
         updateChat {
-            it + ChatLine(
-                id = id,
-                fromCrumpet = false,
-                text = if (isImage) caption else (caption.ifBlank { "Sent" }) + " 📎 $name",
-                imageUri = localPath,
-                at = System.currentTimeMillis(),
-                about = about,
-            )
+            it + ChatLine(id = id, fromCrumpet = false, text = shown, imageUri = paths.firstOrNull(), more = paths.drop(1), at = id, about = about)
         }
         _thinking.value = true
         val got = withContext(Dispatchers.IO) {
             runCatching {
                 val (base, tok, _) = prefs.config()
-                Net.attach(base, tok, caption, name, mime, bytes, about)
-            }.getOrElse { e -> AttachResult(false, "Couldn't send that attachment: ${e.message?.take(80) ?: "error"}") }
+                Net.attach(base, tok, caption, files, about)
+            }.getOrElse { e -> AttachResult(false, "Couldn't send that: ${e.message?.take(80) ?: "error"}") }
         }
+        others.forEach { it.file.delete() }
         _thinking.value = false
+        if (got.row > 0) prefs.sentImageIs(id, got.row)
         updateChat { Threads.answered(it, got.reply, id, got.row, got.thread, System.currentTimeMillis()) }
         still(got.still)
     }
-
-    private fun saveLocalImage(ctx: android.content.Context, bytes: ByteArray): String? = runCatching {
-        val dir = java.io.File(ctx.filesDir, "sent").apply { mkdirs() }
-        val f = java.io.File(dir, "${java.util.UUID.randomUUID()}.img")
-        f.writeBytes(bytes)
-        f.absolutePath
-    }.getOrNull()
 
     /** sqlite datetime('now') from conversation_log — UTC "YYYY-MM-DD HH:MM:SS" → epoch millis. */
     internal fun parseTs(ts: String?): Long? = runCatching {
@@ -447,17 +424,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }.getOrDefault(false)
         }
         toast(if (ok) "Saved to Downloads" else "Couldn't save the file")
-    }
-
-    private fun queryName(ctx: android.content.Context, uri: android.net.Uri): String {
-        var name = "file"
-        runCatching {
-            ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
-                val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                if (i >= 0 && c.moveToFirst()) c.getString(i)?.let { name = it }
-            }
-        }
-        return name
     }
 
     fun savePairing(url: String, tokenValue: String) = viewModelScope.launch {
@@ -523,13 +489,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val sent = prefs.sentImages().toMutableList()
                 val fromServer = hs.map { m ->
                     val crumpet = m.role == "crumpet"
-                    if (!crumpet && "[+" in m.text && "image(s)]" in m.text) {
-                        val i = sent.indexOfFirst { it.marker == m.text }
-                        if (i >= 0) {
-                            val img = sent.removeAt(i)
-                            val cleaned = m.text.substringBeforeLast(" [+").substringBeforeLast("[+").trim()
-                            return@map ChatLine(false, cleaned, m.source, imageUri = img.path, at = parseTs(m.ts) ?: 0L, about = m.about, row = m.row, thread = m.thread)
-                        }
+                    Attachments.kept(sent, m)?.let { had ->
+                        val cleaned = had.shown ?: m.text.substringBeforeLast(" [+").substringBeforeLast("[+").trim()
+                        return@map ChatLine(false, cleaned, m.source, imageUri = had.paths.firstOrNull(), more = had.paths.drop(1), at = parseTs(m.ts) ?: 0L, about = m.about, row = m.row, thread = m.thread)
                     }
                     ChatLine(crumpet, m.text, m.source, at = parseTs(m.ts) ?: 0L, about = m.about, row = m.row, thread = m.thread)
                 }

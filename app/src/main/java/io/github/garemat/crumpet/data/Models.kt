@@ -252,7 +252,10 @@ data class ChatLine(
     val about: About? = null,     // the message it replies to, or his answers: [ui.Threads] says when that's worth showing
     val row: Long = 0L,           // the exchange it's part of, by the brain's number...
     val thread: Long = 0L,        // ...and the one its thread began with (0: not in one)
+    val more: List<String> = emptyList(),  // the pictures after the first, when several were sent together
 ) {
+    val pictures: List<String> get() = listOfNotNull(imageUri) + more
+
     /** Can it be replied to? Not one he hasn't had yet, or is still saying. */
     val canReply: Boolean get() = live == null && !pending && (text.isNotBlank() || fileId != null || imageUri != null)
 
@@ -292,9 +295,12 @@ data class InboxFile(
 }
 
 /** Record of an image the user sent, kept locally so its thumbnail survives history reloads.
- *  [marker] is exactly the user-text the brain echoes back in history (so we can re-attach). */
+ *  [marker] is exactly the user-text the brain echoes back in history (so we can re-attach), until its [row] is known.
+ *  [path] is empty if there were only files, and [shown] is what the chat said then: the brain's own note of it has what was in them. */
 @Serializable
-data class SentImage(val marker: String, val path: String, val ts: Long)
+data class SentImage(val marker: String, val path: String, val ts: Long, val more: List<String> = emptyList(), val row: Long = 0L, val shown: String? = null) {
+    val paths: List<String> get() = listOf(path).filter { it.isNotEmpty() } + more
+}
 
 /** Today's health glance for Home/Health screens. */
 data class HealthSnapshot(
