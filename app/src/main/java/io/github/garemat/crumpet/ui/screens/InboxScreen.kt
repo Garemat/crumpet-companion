@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.garemat.crumpet.data.About
 import io.github.garemat.crumpet.data.InboxButton
 import io.github.garemat.crumpet.data.InboxCard
 import io.github.garemat.crumpet.push.SpotifyWake
@@ -54,7 +55,7 @@ import io.github.garemat.crumpet.ui.theme.SurfaceHigh
 
 /** Things Crumpet won't do without a yes. He decides what's on a card and which buttons it has; this only draws it. */
 @Composable
-fun InboxScreen(vm: InboxViewModel) {
+fun InboxScreen(vm: InboxViewModel, onReply: (About) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val said by vm.said.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -89,6 +90,7 @@ fun InboxScreen(vm: InboxViewModel) {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
                                 .onFailure { vm.cantOpen() }
                         } else vm.cantOpen()
+                        button.chat -> onReply(About(card.title, card = card.id, action = button.action))
                         button.input != null -> writing = card to button
                         else -> vm.press(card, button)
                     }

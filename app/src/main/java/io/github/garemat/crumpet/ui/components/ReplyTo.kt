@@ -94,7 +94,7 @@ private fun About.shown() = text.ifBlank { if (file.isNotEmpty()) "File" else "P
 
 /** Above the text box: what the next message replies to. */
 @Composable
-fun ReplyingTo(line: ChatLine, onCancel: () -> Unit) {
+fun ReplyingTo(about: About, onCancel: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -107,8 +107,8 @@ fun ReplyingTo(line: ChatLine, onCancel: () -> Unit) {
         Icon(Icons.AutoMirrored.Filled.Reply, null, tint = Green, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(if (line.fromCrumpet) "Replying to Crumpet" else "Replying to yourself", color = Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(line.asAbout().shown().replace("**", ""), color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (about.card.isNotEmpty()) "About this card" else if (about.mine) "Replying to yourself" else "Replying to Crumpet", color = Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(about.shown().replace("**", ""), color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = onCancel, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Filled.Close, "Don't reply to it", tint = Muted, modifier = Modifier.size(18.dp))
@@ -126,12 +126,12 @@ fun Quoted(about: About, ink: Color, onTap: () -> Unit) {
             .clickable(onClickLabel = "Go to that message", onClick = onTap)
             .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
-        Text(if (about.mine) "You" else "Crumpet", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (about.card.isNotEmpty()) "Inbox card" else if (about.mine) "You" else "Crumpet", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Text(about.shown().replace("**", ""), color = ink, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /** Where the message [about] points at is in the chat, or -1 if it has scrolled out of what's kept. */
-fun List<ChatLine>.find(about: About): Int = indices
+fun List<ChatLine>.find(about: About): Int = if (about.card.isNotEmpty()) -1 else indices
     .filter { i -> val x = this[i]; x.fromCrumpet != about.mine && (if (about.file.isNotEmpty()) x.fileId == about.file else if (about.cut) x.text.startsWith(about.text) else x.text == about.text) }
     .minByOrNull { i -> abs((if (this[i].at > 0) this[i].at else this[i].id) - about.at) } ?: -1

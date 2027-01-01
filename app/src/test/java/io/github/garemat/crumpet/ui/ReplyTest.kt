@@ -41,6 +41,16 @@ class ReplyTest {
         assertEquals(QueuedMsg(5, "old", 5), Json.decodeFromString<QueuedMsg>("""{"id":5,"text":"old","ts":5}"""))  // from before this version
     }
 
+    @Test fun `a reply to a card waits with the card's name on it, and is never mistaken for a message`() {
+        val about = About("Release Garden?", card = "release-7", action = "change")
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val queued = json.encodeToString(QueuedMsg(5, "bigger buttons", 5, about))
+        assertTrue(""""do":"change"""" in queued)
+        assertEquals(about, json.decodeFromString<QueuedMsg>(queued).about)
+        assertEquals(-1, listOf(ChatLine(true, "Release Garden?", at = 1)).find(about))
+        assertEquals(about, json.decodeFromString<InFrame>("""{"type":"reply","text":"When?","still":{"text":"Release Garden?","card":"release-7","do":"change"}}""").still)
+    }
+
     @Test fun `a spoken one shows it once the turn is over`() {
         val f = Json { ignoreUnknownKeys = true }.decodeFromString<InFrame>(
             """{"type":"exchange","user":"since when?","reply":"Noon.","about":{"text":"Yes.","mine":false,"at":0,"file":"","picture":false,"cut":false}}""")

@@ -287,13 +287,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
-    // The older message being replied to, until something is sent.
-    private val _replying = MutableStateFlow<ChatLine?>(null)
+    // The older message, or the Inbox card, being replied to, until something is sent.
+    private val _replying = MutableStateFlow<About?>(null)
     val replying = _replying.asStateFlow()
 
-    fun replyTo(line: ChatLine?) { _replying.value = line }
+    fun replyTo(about: About?) { _replying.value = about }
 
-    private fun takeReply(): About? = _replying.value?.asAbout().also { _replying.value = null }
+    private fun takeReply(): About? = _replying.value.also { _replying.value = null }
+
+    /** He couldn't use what was said to a card: carry on with it, unless they've moved on. */
+    private fun still(about: About?) { if (about != null && _replying.value == null) _replying.value = about }
 
     fun toggleVoice() = VoiceSession.toggle(getApplication(), ::takeReply)
 
@@ -356,7 +359,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  from the brain). The local copy is keyed by the exact user-text the brain echoes in history,
      *  so the thumbnail re-attaches after a reconnect/history reload. */
     fun sendAttachment(uri: android.net.Uri, caption: String) = viewModelScope.launch {
-        val about = takeReply()
         val ctx = getApplication<Application>()
         val resolver = ctx.contentResolver
         val name = queryName(ctx, uri)
@@ -370,6 +372,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             updateChat { it + ChatLine(true, "Couldn't read that file, sorry.") }
             return@launch
         }
+        val about = takeReply()  // not before it's known to be going
 
         var localPath: String? = null
         if (isImage) {
@@ -399,6 +402,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         _thinking.value = false
         updateChat { Threads.answered(it, got.reply, id, got.row, got.thread, System.currentTimeMillis()) }
+        still(got.still)
     }
 
     private fun saveLocalImage(ctx: android.content.Context, bytes: ByteArray): String? = runCatching {
@@ -481,7 +485,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun handleFrame(f: InFrame) {
         when (f.type) {
-            "reply" -> f.text?.let { t -> updateChat { Threads.answered(it, t, f.to, f.row, f.thread, System.currentTimeMillis()) } }
+            "reply" -> f.text?.let { t ->
+                updateChat { Threads.answered(it, t, f.to, f.row, f.thread, System.currentTimeMillis()) }
+                still(f.still)
+            }
             "push" -> f.text?.let { t ->
                 updateChat { it + ChatLine(true, t, at = System.currentTimeMillis(), about = f.about, row = f.row, thread = f.thread) }
                 f.pushId?.let { id -> if (chatActive) { Net.read(id) } else pendingReads.add(id) }

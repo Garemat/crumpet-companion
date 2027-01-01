@@ -170,8 +170,8 @@ private fun CrumpetApp(vm: AppViewModel = viewModel(), inbox: InboxViewModel = v
             }
             composable("health") { HealthScreen(vm) }
             composable(Dest.Calendar.route) { CalendarScreen(vm) }
-            composable(Dest.Inbox.route) { InboxScreen(inbox) }
-            composable(Dest.Chat.route) { ChatScreen(vm) }
+            composable(Dest.Inbox.route) { InboxScreen(inbox, onReply = { vm.replyTo(it); open(Dest.Chat) }) }
+            composable(Dest.Chat.route) { ChatScreen(vm, onCard = { open(Dest.Inbox) }) }
             composable("apps") { WebAppsScreen(vm) }
             composable("transcripts") { TranscriptsScreen() }
             composable("memory") { MemoryScreen() }

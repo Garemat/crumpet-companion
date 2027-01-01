@@ -32,7 +32,7 @@ class InboxViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { Net.connected.collect { if (it) refresh() } }
-        viewModelScope.launch { Net.frames.collect { if (it.type == "push") refresh() } }
+        viewModelScope.launch { Net.frames.collect { if (it.type == "push" || it.type == "reply") refresh() } }
     }
 
     fun refresh() = viewModelScope.launch {
