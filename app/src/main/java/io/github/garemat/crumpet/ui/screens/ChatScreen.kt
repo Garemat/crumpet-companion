@@ -76,7 +76,7 @@ import io.github.garemat.crumpet.ui.theme.OnBright
 import kotlinx.coroutines.launch
 
 @Composable
-fun ChatScreen(vm: AppViewModel) {
+fun ChatScreen(vm: AppViewModel, onCard: () -> Unit = {}) {
     val lines by vm.chat.collectAsStateWithLifecycle()
     val hearing by vm.hearing.collectAsStateWithLifecycle()
     val chat = LiveChat.withHearing(lines, hearing)  // their words as they say them
@@ -177,7 +177,7 @@ fun ChatScreen(vm: AppViewModel) {
         val scope = rememberCoroutineScope()
         var thread by remember { mutableStateOf<Long?>(null) }  // the one being looked at by itself
         fun reply(to: ChatLine) {
-            vm.replyTo(to)
+            vm.replyTo(to.asAbout())
             typing.requestFocus()
             keyboard?.show()
         }
@@ -189,6 +189,7 @@ fun ChatScreen(vm: AppViewModel) {
             itemsIndexed(chat) { i, line ->
                 SwipeToReply(line, onReply = ::reply) {
                     Bubble(line, Threads.quoted(chat, i), Threads.replies(chat, i), onFileTap = vm::saveToDownloads, onPicture = { looking = it }, onQuoted = { about ->
+                        if (about.card.isNotEmpty()) return@Bubble onCard()
                         val at = chat.find(about)
                         // It may be further back than the chat goes, but its thread has it.
                         if (at >= 0) scope.launch { listState.animateScrollToItem(at) } else if (line.thread > 0) thread = line.thread
@@ -215,6 +216,12 @@ fun ChatScreen(vm: AppViewModel) {
             }
         }
 
+        // Straight from a card in the Inbox: ready to type.
+        LaunchedEffect(replying) {
+            if (replying?.card.isNullOrEmpty()) return@LaunchedEffect
+            typing.requestFocus()
+            keyboard?.show()
+        }
         replying?.let { ReplyingTo(it, onCancel = { vm.replyTo(null) }) }
 
         // Staged-attachment chip (above the input row): shows the file, ✕ to remove.
@@ -255,7 +262,7 @@ fun ChatScreen(vm: AppViewModel) {
                 value = input,
                 onValueChange = { input = it },
                 placeholder = {
-                    Text(if (pending != null) "Ask about this" else "Message", color = Muted)
+                    Text(if (replying?.card?.isNotEmpty() == true) "What should he know?" else if (pending != null) "Ask about this" else "Message", color = Muted)
                 },
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).focusRequester(typing),
                 colors = TextFieldDefaults.colors(

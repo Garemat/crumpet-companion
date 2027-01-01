@@ -403,7 +403,6 @@ def picture():
         check(wait_for(saved, 6), "Save puts it in Downloads")
         tap(see("Close"))
         check(see("Image from Crumpet"), "and closing it leads back to the chat")
-    sh("rm", "-f", "/sdcard/Download/garden*")
 
 
 def use_it():
@@ -531,6 +530,8 @@ def use_it():
         tab("Today")
         tap(see("2 things need a yes or no"))
         check([p[1] for p in brain()["pressed"]] == ["send", "live"], "trying it isn't releasing it")
+        answer_card()
+        tab("Inbox")
         switch = [b for _, kind, b in screen() if kind.endswith("Switch") or kind.endswith("CheckBox")] or [see("Chatting on Discord")]
         w = int(re.search(r"(\d+)x", sh("wm", "size"))[1])
         row = see("Chatting on Discord")
@@ -743,6 +744,42 @@ def pull(box, far):
     x, y = (box[0] + box[2]) // 2, str((box[1] + box[3]) // 2)
     sh("input", "swipe", str(x), y, str(x + far), y, "300")
     time.sleep(.8)
+
+
+def answer_card():
+    """What a card wants to be told is said in the chat, as a reply to the card, with a picture if they like."""
+    def write(text):
+        tap([b for _, kind, b in screen() if kind.endswith("EditText")][-1])
+        sh("input", "text", text)
+        tap(see("Send", 4))
+    tap(scroll_to("Needs changing"))
+    if not check(see("About this card", 6) and see("Release Garden Planner?", 2), "a card's \"Needs changing\" opens the chat, replying to that card"):
+        return
+    check("mInputShown=true" in sh("dumpsys", "input_method"), "ready to type")
+    shot("card-reply")
+    write("hmm")
+    check(see("Heard you: hmm") and see("About this card", 4), "if he can't use that, the next message is still for the card")
+    check(wait_for(lambda: brain()["about"][-1]["card"] == "release-1" and brain()["about"][-1]["do"] == "change", 3), "he's told which card and which button")
+    tap(see("Attach a photo or file", 4))
+    picture = see("garden", 10)
+    if check(picture, "a picture can be picked to go with it"):
+        tap(picture)
+        check(see("Remove attachment", 8) and see("About this card", 2), "and it's still about the card")
+        write("bigger")
+        check(see("On it, with your picture.", 10), "the words and the picture go together")
+        got = brain().get("attached") or {}
+        check(got.get("text") == "bigger" and got.get("file", 0) > 50 and json.loads(got.get("about", "{}")).get("card") == "release-1", "to that card")
+        check(not see("About this card", 0) and see("Inbox card", 2), "then it's over, and the chat shows what it was about")
+        shot("card-replied")
+        # Out of Android's list of files as well, or the next one of that name can't be saved.
+        sh("content", "delete", "--uri", "content://media/external/downloads", "--where", "\"_display_name LIKE 'garden%'\"")
+        check("garden" not in sh("ls", "/sdcard/Download"), "the check tidies up after itself")
+    write("hello")
+    check(see("Heard you: hello") and brain()["about"][-1] is None, "the message after that isn't about the card")
+    keyboard_away()
+    if card := see("Inbox card", 3):
+        tap(card)
+        check(see("Chatting on Discord", 5) or scroll_to("Chatting on Discord"), "a tap on it leads back to the Inbox")
 
 
 def reply_to(words):

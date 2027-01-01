@@ -38,7 +38,7 @@ data class PresenceBatch(val events: List<io.github.garemat.crumpet.geo.Presence
 data class PresenceResult(val ok: Boolean = false, val counts: Map<String, Int> = emptyMap())
 
 @Serializable
-data class AttachResult(val ok: Boolean = false, val reply: String = "", val row: Long = 0L, val thread: Long = 0L)
+data class AttachResult(val ok: Boolean = false, val reply: String = "", val row: Long = 0L, val thread: Long = 0L, val still: About? = null)
 
 /** POST /voice response. [ok]=false + [error] covers the brain's junk-transcript guard
  *  ("nothing heard"); [ttsId] is null when synthesis failed (text reply still stands).
@@ -74,7 +74,8 @@ data class EarResult(val verdict: String = "", val words: String = "")
 data class OutMessage(val type: String = "message", val id: Long, val text: String, val about: About? = null)
 
 /** The older message one replies to. The brain looks it up by this (its `core/quote.py`) and decides who may see it.
- *  [cut]: there was more of it. [at]: roughly when, for telling two the same apart. */
+ *  [cut]: there was more of it. [at]: roughly when, for telling two the same apart.
+ *  [card] set = not a message but that Inbox card, whose button [action] was pressed; [text] is its title. */
 @Serializable
 data class About(
     val text: String = "",
@@ -83,6 +84,8 @@ data class About(
     val file: String = "",
     val picture: Boolean = false,
     val cut: Boolean = false,
+    val card: String = "",
+    @SerialName("do") val action: String = "",
 )
 
 @Serializable
@@ -113,6 +116,7 @@ data class InFrame(
     val thread: Long = 0L,
     val saying: String? = null,                // live: the sentence he says next...
     val at: Long = 0,                          // ...and the samples of sound before it
+    val still: About? = null,                  // reply: he couldn't use what was said to that card, so the next message is for it too
     val again: Boolean = false,                // received: he had it already, from before the connection dropped
 ) {
     val pushId: Int? get() = id?.intOrNull                              // push / dismiss frames
@@ -162,11 +166,12 @@ data class InboxCard(
     val theirs: String = "", val his: String = "", val why: String = "", val buttons: List<InboxButton> = emptyList(),
 )
 
-/** [input] set = ask for words first, starting from it. [link] set = open that instead. [app] set = fetch that app from him and install it. */
+/** [input] set = ask for words first, starting from it; with [chat], in the chat, as a reply to the card. [link] set = open that instead. [app] set = fetch that app from him and install it. */
 @Serializable
 data class InboxButton(
     @SerialName("do") val action: String, val label: String, val main: Boolean = false,
     val input: String? = null, val hint: String = "", val link: String? = null, val app: String? = null,
+    val chat: Boolean = false,
 )
 
 @Serializable

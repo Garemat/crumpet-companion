@@ -28,7 +28,8 @@ CARDS = [
     dict(id="note-1", stamp="s2", title="Remember this about Alex?", about="can't stand olives", why="may be a joke",
          buttons=[dict(do="quiet", label="Keep to yourself", main=True), dict(do="drop", label="Forget it")]),
     dict(id="release-1", stamp="s3", title="Release Garden Planner?", who="Test build 1, all checks passed", about="Show the beds",
-         buttons=[dict(do="release", label="Release it", main=True), dict(do="live", label="Try it here"), dict(do="install", label="Try it first", app="77")]),
+         buttons=[dict(do="release", label="Release it", main=True), dict(do="live", label="Try it here"), dict(do="install", label="Try it first", app="77"),
+                  dict(do="change", label="Needs changing", input="", hint="What should change?", chat=True)]),
 ]
 seen = {"tokens": [], "messages": [], "about": [], "pressed": [], "discord": True, "sound": 0, "ended": 0, "renamed": []}
 
@@ -88,7 +89,9 @@ async def chat(request):
             if frame["text"] == "slow one":  # he's still on it when the next comes
                 continue
             for x in waiting:
-                await ws.send_json(dict(type="reply", text="Heard you: " + x["text"], to=x["id"], row=100 + len(seen["about"]), thread=1 if x.get("about") else 0))
+                about = x.get("about") or {}
+                more = dict(still=dict(text=about["text"], card=about["card"], do=about["do"])) if about.get("card") and x["text"] == "hmm" else {}  # he couldn't use that
+                await ws.send_json(dict(type="reply", text="Heard you: " + x["text"], to=x["id"], row=100 + len(seen["about"]), thread=1 if about and not about.get("card") else 0, **more))
             waiting.clear()
             if frame["text"] == "talk":  # as if by voice: it shows up while it's happening
                 await ws.send_json(dict(type="live", id="t1", source="app-voice", user="is it raining"))
@@ -296,6 +299,14 @@ async def busy(request):
     return web.json_response(dict(ok=True))
 
 
+async def attach(request):
+    got = {}
+    async for part in await request.multipart():
+        got[part.name] = len(await part.read()) if part.name == "file" else await part.text()
+    seen["attached"] = got
+    return web.json_response(dict(ok=True, reply="On it, with your picture."))
+
+
 async def everything_else(_):
     return web.json_response(dict(ok=True))
 
@@ -323,6 +334,7 @@ def app():
     a.router.add_post("/admin/memory/{id}", remember)
     a.router.add_post("/voice/ear/{id}", ear)
     a.router.add_post("/voice", voice)
+    a.router.add_post("/attach", attach)
     a.router.add_get("/messages", messages)
     a.router.add_get("/contacts", contacts)
     a.router.add_get("/do", do)
