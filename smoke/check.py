@@ -401,6 +401,8 @@ def picture():
         shot("picture")
         tap(see("Save"))
         check(wait_for(saved, 6), "Save puts it in Downloads")
+        tap(see("Save"))  # a second one, to send two with
+        check(wait_for(lambda: sh("ls", "/sdcard/Download").count("garden") == 2, 6), "and a second copy beside it")
         tap(see("Close"))
         check(see("Image from Crumpet"), "and closing it leads back to the chat")
 
@@ -445,6 +447,7 @@ def use_it():
         sh("input", "keyevent", "111")
         time.sleep(.5)
     picture()
+    send_files()
     # Tapping to talk: the words show as they're said, and the tap still decides when it's over.
     keyboard_away()
     mine = see("drop after", 4)
@@ -746,6 +749,57 @@ def pull(box, far):
     time.sleep(.8)
 
 
+def everything(words):
+    return [box for text, _, box in screen() if words.lower() in text.lower()]
+
+
+def staged():
+    return len(everything("Remove "))
+
+
+def pick_photos(n):
+    """Choose n in Android's own photo picker. How many are then waiting to be sent."""
+    def there():  # newest first, each by when it was taken. Without the picker, Android shows its files instead
+        return [b for text, _, b in screen() if text.startswith(("Photo taken", "Media taken", "garden"))]
+    if not wait_for(lambda: len(there()) >= n, 20):
+        shot("photos")
+        return 0
+    time.sleep(1.5)  # it ignores a touch that comes as it opens
+    for box in there()[:n]:
+        tap(box)
+        time.sleep(.5)
+    shot("photos")
+    tap(next(b for text, _, b in screen() if re.fullmatch(r"(add|done|select|open)( \(\d+\))?", text, re.I)))
+    wait_for(lambda: staged() == n, 8)
+    return staged()
+
+
+def send_files():
+    """The + asks which kind, and several files go on one message."""
+    tap(see("Add photos or files", 6))
+    if not check(see("Photos", 4) and see("Files", 2), "the + offers photos or files"):
+        return
+    shot("attach")
+    tap(see("Files", 2))
+    if not check(see("garden.png", 20), "Files opens Android's files"):
+        return shot("files")
+    time.sleep(1.5)
+    box = see("garden.png")
+    x, y = str((box[0] + box[2]) // 2), str((box[1] + box[3]) // 2)
+    sh("input", "swipe", x, y, x, y, "900")  # held: now several can be chosen
+    time.sleep(.8)
+    tap(see("garden (1).png"))
+    shot("files")
+    tap(next(b for text, _, b in screen() if text.lower() in ("select", "open")))  # not "2 selected"
+    if not check(wait_for(lambda: staged() == 2, 8), "two chosen files wait to be sent"):
+        return
+    tap([b for text, _, b in screen() if text.startswith("Remove ")][-1])
+    check(wait_for(lambda: staged() == 1, 4), "one can be taken off again")
+    shot("staged")
+    tap(see("Send", 4))
+    check(see("On it, with your picture.", 10) and len(brain()["attached"]["files"]) == 1, "and the other is sent, with no words needed")
+
+
 def answer_card():
     """What a card wants to be told is said in the chat, as a reply to the card, with a picture if they like."""
     def write(text):
@@ -760,23 +814,21 @@ def answer_card():
     write("hmm")
     check(see("Heard you: hmm") and see("About this card", 4), "if he can't use that, the next message is still for the card")
     check(wait_for(lambda: brain()["about"][-1]["card"] == "release-1" and brain()["about"][-1]["do"] == "change", 3), "he's told which card and which button")
-    tap(see("Attach a photo or file", 4))
-    picture = see("garden.png", 20)  # the chat behind it has "garden" in it too
-    if check(picture, "a picture can be picked to go with it"):
-        for _ in range(3):  # Android's file picker ignores a touch that comes as it opens
-            tap(picture)
-            if see("Remove attachment", 6) or not (picture := see("garden.png", 1)):
-                break
-        check(see("Remove attachment", 8) and see("About this card", 2), "and it's still about the card")
+    tap(see("Add photos", 4))
+    if check(pick_photos(2) == 2, "two pictures can be picked to go with it"):
+        check(see("About this card", 2), "and it's still about the card")
+        shot("card-pictures")
         write("bigger")
-        check(see("On it, with your picture.", 10), "the words and the picture go together")
+        check(see("On it, with your 2 files.", 10), "the words and the pictures go together")
         got = brain().get("attached") or {}
-        check(got.get("text") == "bigger" and got.get("file", 0) > 50 and json.loads(got.get("about", "{}")).get("card") == "release-1", "to that card")
+        check(got.get("text") == "bigger" and [f[0][:6] for f in got["files"]] == ["image/"] * 2 and min(f[1] for f in got["files"]) > 50
+              and json.loads(got.get("about", "{}")).get("card") == "release-1", "to that card")
         check(not see("About this card", 0) and see("Inbox card", 2), "then it's over, and the chat shows what it was about")
+        check([b[1] for b in everything("Sent image")].count(everything("Sent image")[-1][1]) == 2, "with both pictures there to see")
         shot("card-replied")
-        # Out of Android's list of files as well, or the next one of that name can't be saved.
-        sh("content", "delete", "--uri", "content://media/external/downloads", "--where", "\"_display_name LIKE 'garden%'\"")
-        check("garden" not in sh("ls", "/sdcard/Download"), "the check tidies up after itself")
+    # Out of Android's list of files as well, or the next one of that name can't be saved.
+    sh("content", "delete", "--uri", "content://media/external/downloads", "--where", "\"_display_name LIKE 'garden%'\"")
+    check("garden" not in sh("ls", "/sdcard/Download"), "the check tidies up after itself")
     write("hello")
     check(see("Heard you: hello") and brain()["about"][-1] is None, "the message after that isn't about the card")
     keyboard_away()

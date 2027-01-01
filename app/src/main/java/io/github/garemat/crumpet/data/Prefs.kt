@@ -93,7 +93,15 @@ class Prefs(private val context: Context) {
     }
 
     suspend fun addSentImage(img: SentImage) {
-        val list = (sentImages() + img).takeLast(200)  // cap so it can't grow forever
+        val all = sentImages() + img
+        val list = all.takeLast(200)  // cap so it can't grow forever
+        context.dataStore.edit { it[SENT_IMAGES] = json.encodeToString(list) }
+        (all - list.toSet()).flatMap { it.paths }.forEach { java.io.File(it).delete() }
+    }
+
+    /** The brain's number for what was sent at [ts], once he has answered. */
+    suspend fun sentImageIs(ts: Long, row: Long) {
+        val list = sentImages().map { if (it.ts == ts) it.copy(row = row) else it }
         context.dataStore.edit { it[SENT_IMAGES] = json.encodeToString(list) }
     }
 

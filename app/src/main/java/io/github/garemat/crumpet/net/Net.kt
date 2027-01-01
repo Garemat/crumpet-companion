@@ -30,6 +30,7 @@ import io.github.garemat.crumpet.data.PresenceResult
 import io.github.garemat.crumpet.data.EarResult
 import io.github.garemat.crumpet.data.VoiceResult
 import io.github.garemat.crumpet.geo.PresenceEvent
+import io.github.garemat.crumpet.ui.Upload
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -40,6 +41,7 @@ import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.delete
+import io.ktor.client.request.forms.ChannelProvider
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
@@ -56,6 +58,7 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.util.cio.readChannel
 import io.ktor.utils.io.readAvailable
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
@@ -295,7 +298,7 @@ object Net {
     // ---- attachment (photo / PDF / doc) → /attach ----
     suspend fun attach(
         base: String, token: String, text: String,
-        fileName: String, mime: String, bytes: ByteArray, about: About? = null,
+        files: List<Upload>, about: About? = null,
     ): AttachResult {
         if (base.isBlank()) return AttachResult(false, "Not paired.")
         return client.post("$base/attach") {
@@ -313,11 +316,11 @@ object Net {
                     formData {
                         if (text.isNotBlank()) append("text", text)
                         if (about != null) append("about", json.encodeToString(about))
-                        append(
-                            "file", bytes,
+                        for (f in files) append(
+                            "file", ChannelProvider(f.file.length()) { f.file.readChannel() },  // read as it's sent: a few big ones don't fit in memory
                             Headers.build {
-                                append(HttpHeaders.ContentType, mime.ifBlank { "application/octet-stream" })
-                                append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                                append(HttpHeaders.ContentType, f.mime.ifBlank { "application/octet-stream" })
+                                append(HttpHeaders.ContentDisposition, "filename=\"${f.name.replace(Regex("[\"\\r\\n]"), "'")}\"")
                             },
                         )
                     },

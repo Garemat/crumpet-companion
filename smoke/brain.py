@@ -300,11 +300,15 @@ async def busy(request):
 
 
 async def attach(request):
-    got = {}
+    got = dict(files=[])
     async for part in await request.multipart():
-        got[part.name] = len(await part.read()) if part.name == "file" else await part.text()
+        if part.name == "file":
+            got["files"].append([part.headers.get("Content-Type", ""), len(await part.read())])
+        else:
+            got[part.name] = await part.text()
     seen["attached"] = got
-    return web.json_response(dict(ok=True, reply="On it, with your picture."))
+    n = len(got["files"])
+    return web.json_response(dict(ok=True, reply=f"On it, with your {'picture' if n == 1 else f'{n} files'}."))
 
 
 async def everything_else(_):

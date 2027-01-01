@@ -1,5 +1,9 @@
 package io.github.garemat.crumpet.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,9 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
@@ -56,12 +58,16 @@ import io.github.garemat.crumpet.data.About
 import io.github.garemat.crumpet.data.ChatLine
 import io.github.garemat.crumpet.audio.VoiceState
 import io.github.garemat.crumpet.ui.AppViewModel
+import io.github.garemat.crumpet.ui.Attachments
 import io.github.garemat.crumpet.ui.LiveChat
 import io.github.garemat.crumpet.ui.Threads
+import io.github.garemat.crumpet.ui.components.AttachButton
 import io.github.garemat.crumpet.ui.components.CrumpetAvatar
 import io.github.garemat.crumpet.ui.components.PictureViewer
+import io.github.garemat.crumpet.ui.components.Pictures
 import io.github.garemat.crumpet.ui.components.Quoted
 import io.github.garemat.crumpet.ui.components.ReplyingTo
+import io.github.garemat.crumpet.ui.components.Staged
 import io.github.garemat.crumpet.ui.components.SwipeToReply
 import io.github.garemat.crumpet.ui.components.crumpetMood
 import io.github.garemat.crumpet.ui.components.find
@@ -201,19 +207,27 @@ fun ChatScreen(vm: AppViewModel, onCard: () -> Unit = {}) {
             ThreadView(vm, first, onReply = { thread = null; reply(it) }, onPicture = { looking = it }, onClose = { thread = null })
         }
 
-        // A file picked but not yet sent — staged so you can type a question first, then Send.
-        var pending by remember { mutableStateOf<android.net.Uri?>(null) }
+        // Picked but not yet sent: staged so you can type a question first, then Send.
+        var pending by remember { mutableStateOf<List<Uri>>(emptyList()) }
         val ctx = androidx.compose.ui.platform.LocalContext.current
-        val picker = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
-        ) { uri -> if (uri != null) pending = uri }
+        fun picked(uris: List<Uri>) {
+            if ((pending + uris).distinct().size > Attachments.MOST) {
+                android.widget.Toast.makeText(ctx, "${Attachments.MOST} at most on one message", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            pending = Attachments.add(pending, uris)
+        }
+        val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(Attachments.MOST), ::picked)
+        val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), ::picked)
 
         fun send() {
-            val p = pending
-            when {
-                p != null -> { vm.sendAttachment(p, input); pending = null; input = "" }
-                input.isNotBlank() -> { vm.sendChat(input); input = "" }
-            }
+            val (files, words) = pending to input
+            pending = emptyList()
+            input = ""
+            if (files.isEmpty()) return vm.sendChat(words)
+            vm.sendAttachments(files, words, onNot = {
+                pending = Attachments.add(files, pending)
+                if (input.isBlank()) input = words
+            })
         }
 
         // Straight from a card in the Inbox: ready to type.
@@ -224,25 +238,7 @@ fun ChatScreen(vm: AppViewModel, onCard: () -> Unit = {}) {
         }
         replying?.let { ReplyingTo(it, onCancel = { vm.replyTo(null) }) }
 
-        // Staged-attachment chip (above the input row): shows the file, ✕ to remove.
-        pending?.let { uri ->
-            Row(
-                Modifier
-                    .padding(bottom = 6.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(SurfaceHigh)
-                    .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Add, null, tint = Green, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(fileLabel(ctx, uri), color = Ink, fontSize = 13.sp)
-                Spacer(Modifier.width(4.dp))
-                IconButton(onClick = { pending = null }, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Filled.Close, "Remove attachment", tint = Muted, modifier = Modifier.size(16.dp))
-                }
-            }
-        }
+        if (pending.isNotEmpty()) Staged(pending, onRemove = { pending = pending - it })
 
         Row(
             Modifier
@@ -250,19 +246,18 @@ fun ChatScreen(vm: AppViewModel, onCard: () -> Unit = {}) {
                 .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
-                onClick = { picker.launch(arrayOf("image/*", "application/pdf", "text/*")) },
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(SurfaceHigh),
-            ) { Icon(Icons.Filled.Add, "Attach a photo or file", tint = Green) }
+            AttachButton(
+                // What he needs for a card is words and pictures: he'd only turn a document down.
+                onlyPhotos = replying?.card?.isNotEmpty() == true,
+                onPhotos = { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onFiles = { documents.launch(arrayOf("*/*")) },
+            )
             Spacer(Modifier.width(8.dp))
             TextField(
                 value = input,
                 onValueChange = { input = it },
                 placeholder = {
-                    Text(if (replying?.card?.isNotEmpty() == true) "What should he know?" else if (pending != null) "Ask about this" else "Message", color = Muted)
+                    Text(if (replying?.card?.isNotEmpty() == true) "What should he know?" else if (pending.isNotEmpty()) "Ask about ${if (pending.size == 1) "this" else "these"}" else "Message", color = Muted)
                 },
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).focusRequester(typing),
                 colors = TextFieldDefaults.colors(
@@ -281,7 +276,7 @@ fun ChatScreen(vm: AppViewModel, onCard: () -> Unit = {}) {
             // mic (tap = record, tap again = send the utterance). While recording it stays a
             // Stop button even if text is typed — the recorder must never be left running.
             val recording = voiceState == VoiceState.Recording
-            val micMode = recording || (input.isBlank() && pending == null)
+            val micMode = recording || (input.isBlank() && pending.isEmpty())
             val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(
                 androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
             ) { granted -> if (granted) vm.toggleVoice() }
@@ -307,17 +302,6 @@ fun ChatScreen(vm: AppViewModel, onCard: () -> Unit = {}) {
             }
         }
     }
-}
-
-private fun fileLabel(ctx: android.content.Context, uri: android.net.Uri): String {
-    var name = "attachment"
-    runCatching {
-        ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
-            val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-            if (i >= 0 && c.moveToFirst()) c.getString(i)?.let { name = it }
-        }
-    }
-    return if (name.length > 28) name.take(27) + "…" else name
 }
 
 @Composable
@@ -351,7 +335,10 @@ internal fun Bubble(
                     Quoted(it, ink, onTap = { onQuoted(it) })
                     Spacer(Modifier.height(8.dp))
                 }
-                line.imageUri?.let { path ->
+                if (line.more.isNotEmpty()) {
+                    Pictures(line.pictures, onPicture = { onPicture(line.copy(imageUri = it)) })
+                    if (line.text.isNotBlank()) Spacer(Modifier.height(8.dp))
+                } else line.imageUri?.let { path ->
                     coil.compose.AsyncImage(
                         model = java.io.File(path),
                         contentDescription = if (line.fromCrumpet) "Image from Crumpet" else "Sent image",
