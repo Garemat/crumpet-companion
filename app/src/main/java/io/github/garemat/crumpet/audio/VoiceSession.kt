@@ -231,6 +231,10 @@ object VoiceSession {
             _state.value = VoiceState.Idle
             return
         }
+        if (result.error == "elsewhere") {  // another of him heard it better and is answering: not a word from this one
+            _state.value = VoiceState.Idle
+            return
+        }
         if (!result.ok) {
             lastTurnMissed = result.error == "nothing heard"
             _note.value = "Didn't catch that — try again?"

@@ -21,7 +21,8 @@ class EndCheck(context: Context, how: String) {
     private val id = UUID.randomUUID().toString()
     @Volatile private var lastAnswer = 0L
 
-    /** "" while it's undecided, else "done", or "nobody": there's talk, but none of it the user's, or "stop": he's been told to. */
+    /** "" while it's undecided, else "done", or "nobody": there's talk, but none of it the user's, or "stop": he's been told to,
+     *  or "elsewhere": another of him, on the desk, say, heard his name better and is answering. */
     @Volatile var verdict = ""; private set
 
     /** He was talked over and it's the user ("&live=1"): he should hush, and this carries on until they've finished. */

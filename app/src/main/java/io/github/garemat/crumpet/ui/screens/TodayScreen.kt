@@ -17,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,28 +49,33 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-/** The day at a glance. Everything on it opens the screen it comes from. */
+internal fun greeting(hour: Int) = when (hour) {
+    in 0..4 -> "Still up?"
+    in 5..11 -> "Morning."
+    in 12..17 -> "Afternoon."
+    else -> "Evening."
+}
+
+/** The day at a glance. Everything on it opens the screen it comes from. [top]: how often its tab has been tapped while it was showing. */
 @Composable
 fun TodayScreen(
     vm: AppViewModel, onChat: () -> Unit, onCalendar: () -> Unit, onHealth: () -> Unit, onSettings: () -> Unit,
-    waiting: Int, onInbox: () -> Unit, onTranscripts: () -> Unit, onMemory: () -> Unit,
+    waiting: Int, onInbox: () -> Unit, onTranscripts: () -> Unit, onMemory: () -> Unit, top: Int = 0,
 ) {
     val snapshot by vm.snapshot.collectAsStateWithLifecycle()
     val agenda by vm.agenda.collectAsStateWithLifecycle()
     val chat by vm.chat.collectAsStateWithLifecycle()
     val activity by vm.activity.collectAsStateWithLifecycle()
 
-    val greeting = when (LocalTime.now().hour) {
-        in 5..11 -> "Morning."
-        in 12..17 -> "Afternoon."
-        else -> "Evening."
-    }
+    val greeting = greeting(LocalTime.now().hour)
+    val scroll = rememberScrollState()
+    LaunchedEffect(top) { if (top > 0) scroll.animateScrollTo(0) }
     val lately = chat.lastOrNull { it.fromCrumpet && it.text.isNotBlank() }?.text
 
     Column(
         Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
