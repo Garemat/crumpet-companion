@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from aiohttp import web
 
 
-def day(n, t=""):
+def day(n, t=""):  # what was said is from yesterday: at 08:00 today it was still to come, before eight in the morning
     return (date.today() + timedelta(days=n)).isoformat() + t
 
 
@@ -61,7 +61,7 @@ async def chat(request):
     waiting = []
     seen["tokens"].append(request.query.get("token") or request.headers.get("Authorization", ""))
     await ws.send_json(dict(type="history", messages=[
-        dict(role=r, text=t, source="app", ts=day(0, "T08:00:00"), row=(1, 1, 2, 3, 3)[n], thread=0) for n, (r, t) in enumerate(HISTORY + dropped)]))
+        dict(role=r, text=t, source="app", ts=day(-1, "T08:00:00"), row=(1, 1, 2, 3, 3)[n], thread=0) for n, (r, t) in enumerate(HISTORY + dropped)]))
     async for msg in ws:
         frame = json.loads(msg.data)
         if frame["type"] in ("phone", "alarm", "ringing"):
@@ -103,7 +103,7 @@ async def chat(request):
 
 async def thread(_):
     said = [("user", HISTORY[0][1], 1), ("crumpet", HISTORY[1][1], 1), ("user", "gone from the chat", 50), ("user", "why thirty", 102), ("crumpet", "Heard you: why thirty", 102)]
-    return web.json_response(dict(messages=[dict(role=r, text=t, source="app", ts=day(0, "T08:00:00"), row=n, thread=1) for r, t, n in said]))
+    return web.json_response(dict(messages=[dict(role=r, text=t, source="app", ts=day(-1, "T08:00:00"), row=n, thread=1) for r, t, n in said]))
 
 
 async def do(request):
