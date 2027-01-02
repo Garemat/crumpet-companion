@@ -355,11 +355,16 @@ def lock_face():
         time.sleep(1.5)
         sh("am", "start", "-n", f"{PACKAGE}/io.github.garemat.crumpet.ui.LockFaceActivity")
         return wait_for(lambda: "LockFace" in top(), 6)
+    # The chat's part sees to both of these, on a phone that has had it. Android explains full screen the first time, over the top of him.
+    sh("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+    sh("pm", "grant", PACKAGE, "android.permission.RECORD_AUDIO")
     sh("locksettings", "set-pin", "1234")
     try:
         if not check(called() and locked(), "called while it's locked, he's over the lock screen, and it stays locked"):
             return
         him = see("Tap to talk", 10)
+        if not check(him, "he can be tapped there"):
+            return
         check(not words_below(), "there's nothing to read on him")
         tap(him)
         check(wait_for(words_below, 8), "what he hears is there to check, on a locked phone")
