@@ -540,10 +540,14 @@ def inbox():
             check(see("Release Garden Planner?"), "closing it leads back to the card")
         # An app he's built, downloaded from him: Android's own installer has the last word.
         tap(scroll_to("Try it first"))
-        check(wait_for(lambda: "packageinstaller" in sh("dumpsys", "activity", "activities").split("ResumedActivity", 1)[-1][:300], 25),
-              "an app he's built downloads, and Android asks about installing it")
+        asking = lambda: "packageinstaller" in sh("dumpsys", "activity", "activities").split("ResumedActivity", 1)[-1][:300]
+        check(wait_for(asking, 25), "an app he's built downloads, and Android asks about installing it")
+        see("Cancel", 10)  # it's there a moment before it can be seen, and a Back in between is lost
         shot("install")
-        sh("input", "keyevent", "4")
+        for _ in range(3):
+            sh("input", "keyevent", "4")
+            if wait_for(lambda: not asking(), 4):
+                break
         launch()
         tab("Today")
         tap(see("3 things need a yes or no"))
