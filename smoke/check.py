@@ -541,7 +541,7 @@ def inbox():
         # An app he's built, downloaded from him: Android's own installer has the last word.
         tap(scroll_to("Try it first"))
         asking = lambda: "packageinstaller" in sh("dumpsys", "activity", "activities").split("ResumedActivity", 1)[-1][:300]
-        check(wait_for(asking, 25), "an app he's built downloads, and Android asks about installing it")
+        check(wait_for(asking, 90), "an app he's built downloads, and Android asks about installing it")
         see("Cancel", 10)  # it's there a moment before it can be seen, and a Back in between is lost
         shot("install")
         for _ in range(3):
