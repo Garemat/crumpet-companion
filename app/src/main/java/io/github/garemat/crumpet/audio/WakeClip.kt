@@ -69,6 +69,6 @@ class Doubt(private val now: () -> Long = SystemClock::elapsedRealtime) {
     fun settled(): Boolean? = answer ?: if (now() - since > WAIT_MS) true else null
 
     private companion object {
-        const val WAIT_MS = 1800L
+        const val WAIT_MS = 2500L  // a "no" takes the brain up to 1.6 s, a "yes" a tenth of that
     }
 }
