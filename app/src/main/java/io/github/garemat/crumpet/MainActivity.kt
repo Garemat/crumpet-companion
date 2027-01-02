@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -136,10 +137,11 @@ private fun CrumpetApp(vm: AppViewModel = viewModel(), inbox: InboxViewModel = v
         }
     }
 
+    var whole by remember { mutableStateOf(false) }  // an app that wants the room the tabs take
     Scaffold(
         containerColor = Ground,
         bottomBar = {
-            NavigationBar(containerColor = Surface) {
+            if (!whole) NavigationBar(containerColor = Surface) {
                 val current by nav.currentBackStackEntryAsState()
                 val route = current?.destination
                 Dest.entries.forEach { d ->
@@ -178,7 +180,7 @@ private fun CrumpetApp(vm: AppViewModel = viewModel(), inbox: InboxViewModel = v
             composable(Dest.Calendar.route) { CalendarScreen(vm) }
             composable(Dest.Inbox.route) { InboxScreen(inbox, onReply = { vm.replyTo(it); open(Dest.Chat) }) }
             composable(Dest.Chat.route) { ChatScreen(vm, onCard = { open(Dest.Inbox) }) }
-            composable("apps") { WebAppsScreen(vm) }
+            composable("apps") { WebAppsScreen(vm, onWhole = { whole = it }) }
             composable("transcripts") { TranscriptsScreen() }
             composable("memory") { MemoryScreen() }
             composable("places") { PlacesScreen() }
