@@ -69,8 +69,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Crumpet">
 
+        <!-- Turning the phone keeps the screen as it is: starting again would lose a web app's page, and the Magic table asks for upright -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:exported="true"
             android:theme="@style/Theme.Crumpet">
             <intent-filter>

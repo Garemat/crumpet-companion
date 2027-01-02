@@ -1,13 +1,16 @@
 package io.github.garemat.crumpet.ui.screens
 
 import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.WindowManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.garemat.crumpet.ui.AppViewModel
 import io.github.garemat.crumpet.ui.theme.Ink
@@ -44,6 +51,17 @@ private const val APPS_HOST = "crumpet"
 private const val APPS_URL = "https://$APPS_HOST/app/"
 private const val TOKEN_KEY = "crumpet-token"
 
+internal enum class Table { No, Yes, Life }
+
+internal fun tableAt(url: String?): Table {
+    val (page, view) = (url ?: "").substringBefore('#') to (url ?: "").substringAfter('#', "")
+    return when {
+        !page.startsWith("${APPS_URL}magic/") -> Table.No
+        view == "life" -> Table.Life
+        else -> Table.Yes
+    }
+}
+
 private fun inject(view: WebView, token: String) {
     // Only Crumpet's own pages: an app that links elsewhere mustn't take the token with it.
     val at = Uri.parse(view.url ?: return)
@@ -55,12 +73,35 @@ private fun inject(view: WebView, token: String) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WebAppsScreen(vm: AppViewModel) {
+fun WebAppsScreen(vm: AppViewModel, onWhole: (Boolean) -> Unit = {}) {
     val token by vm.token.collectAsStateWithLifecycle()
     val latestToken = rememberUpdatedState(token)
     var web by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+
+    // The Magic table's life view lies in the middle of the table for hours: all of the screen, always on, and it mustn't turn round
+    // when somebody knocks it. The brain's page can't ask for that itself, so it's read from its address.
+    var table by remember { mutableStateOf(Table.No) }
+    val activity = LocalActivity.current
+    val whole by rememberUpdatedState(onWhole)
+    DisposableEffect(table, activity) {
+        val window = activity?.window
+        val bars = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        if (table == Table.Life) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        whole(table != Table.No)
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            bars?.show(WindowInsetsCompat.Type.systemBars())
+            whole(false)
+        }
+    }
 
     // System back walks the WebView history first (launcher → app → back to launcher).
     BackHandler(enabled = canGoBack) { web?.goBack() }
@@ -89,8 +130,16 @@ fun WebAppsScreen(vm: AppViewModel) {
                         inject(view, latestToken.value)
                     }
 
+                    // Also called when only the part after the # changes, as the Magic table's pages do.
+                    override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                        table = tableAt(url)
+                        canGoBack = view.canGoBack()
+                    }
+
                     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                        if (request.isForMainFrame) failed = true  // otherwise it's a blank screen
+                        if (!request.isForMainFrame) return
+                        failed = true  // otherwise it's a blank screen
+                        table = Table.No
                     }
 
                     override fun onPageFinished(view: WebView, url: String?) {
