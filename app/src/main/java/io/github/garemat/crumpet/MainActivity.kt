@@ -23,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -123,8 +126,10 @@ private fun CrumpetApp(vm: AppViewModel = viewModel(), inbox: InboxViewModel = v
     val waiting = inbox.state.collectAsStateWithLifecycle().value?.items?.size ?: 0
 
     // Today is always the bottom of the pile. Restoring it instead would bring back whatever was open on top, like Settings.
+    var todayTaps by remember { mutableIntStateOf(0) }
     fun open(d: Dest) {
-        if (d == Dest.Today) nav.popBackStack(d.route, inclusive = false)
+        if (d == Dest.Today && nav.currentDestination?.route == d.route) todayTaps++
+        else if (d == Dest.Today) nav.popBackStack(d.route, inclusive = false)
         else nav.navigate(d.route) {
             popUpTo(nav.graph.findStartDestination().id)
             launchSingleTop = true
@@ -166,6 +171,7 @@ private fun CrumpetApp(vm: AppViewModel = viewModel(), inbox: InboxViewModel = v
                     vm, onChat = { open(Dest.Chat) }, onCalendar = { open(Dest.Calendar) },
                     onHealth = { nav.navigate("health") }, onSettings = { nav.navigate("setup") },
                     waiting = waiting, onInbox = { open(Dest.Inbox) }, onTranscripts = { nav.navigate("transcripts") }, onMemory = { nav.navigate("memory") },
+                    top = todayTaps,
                 )
             }
             composable("health") { HealthScreen(vm) }

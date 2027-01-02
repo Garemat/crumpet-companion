@@ -371,6 +371,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                 pcm.write(piece)
                 check.add(piece)
                 if (check.verdict == "done") break
+                if (check.verdict == "elsewhere") return null  // even if he was called by name here: two of him heard it
                 // A show, or someone else. Whoever just called him by name does get an answer.
                 if (check.verdict == "nobody" && !called) { notThem = true; return null }
                 val silent = (sum.toFloat() / n) < SILENCE_MEAN_ABS

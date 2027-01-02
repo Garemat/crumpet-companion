@@ -414,6 +414,10 @@ def use_it():
     check(see("free till lunch"), "Today shows his last message")
     check(not see("**", 0), "Today shows it without stray asterisks")
     shot("today")
+    swipe_up()
+    if not see("free till lunch", 1):  # on a tall screen there may be nothing to scroll
+        tab("Today")
+        check(see("free till lunch", 4), "tapping Today again goes back to the top")
     tap(see("free till lunch"))
     check(see("Message"), "tapping his message opens the chat")
 
