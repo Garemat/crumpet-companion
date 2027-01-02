@@ -1,9 +1,11 @@
 """A pretend Crumpet for the release check: made-up chat and calendar on port 8810, and a record of what the app did."""
 import asyncio
+import io
 import json
 import struct
 import sys
 import urllib.parse
+import wave
 import zlib
 from datetime import date, timedelta
 
@@ -30,6 +32,8 @@ CARDS = [
     dict(id="release-1", stamp="s3", title="Release Garden Planner?", who="Test build 1, all checks passed", about="Show the beds",
          buttons=[dict(do="release", label="Release it", main=True), dict(do="live", label="Try it here"), dict(do="install", label="Try it first", app="77"),
                   dict(do="change", label="Needs changing", input="", hint="What should change?", chat=True)]),
+    dict(id="hear-1", stamp="s4", title="What did you say here?", who="Friday, by voice", about="I heard it two ways.", sound=True,
+         buttons=[dict(do="first", label="Water the lamp"), dict(do="second", label="Water the lawn"), dict(do="drop", label="Skip")]),
 ]
 seen = {"tokens": [], "messages": [], "about": [], "pressed": [], "discord": True, "sound": 0, "ended": 0, "renamed": []}
 
@@ -154,6 +158,16 @@ async def press(request):
 LIVE = "/live/smoke-key-0123456789"
 PAGE = """<!doctype html><meta name=viewport content="width=device-width"><body style="color:#fff;font-size:24px"><p id=p>A phone on the PC</p>
 <button onclick="app.close()">Close</button><script>phoneBack = () => { p.textContent = "Went back in the app"; return true }</script>"""
+
+
+async def sound(request):
+    """A card's recording: a third of a second of a tone."""
+    seen["played"] = request.headers.get("X-Crumpet-Token") is not None
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setparams((1, 2, 16000, 0, "NONE", ""))
+        w.writeframes(b"".join(struct.pack("<h", 3000 if n // 20 % 2 else -3000) for n in range(5000)))
+    return web.Response(body=out.getvalue(), content_type="audio/wav")
 
 
 async def live(request):
@@ -327,6 +341,7 @@ def app():
     a.router.add_post("/transcripts/{id}/{act}", transcript_act)
     a.router.add_get("/admin/inbox", lambda _: asyncio.sleep(0, inbox()))
     a.router.add_post("/admin/inbox/{id}", press)
+    a.router.add_get("/admin/inbox/hear-1/sound", sound)
     a.router.add_get("/admin/app/{file}", an_app)
     a.router.add_post("/admin/switch/{id}", flip)
     a.router.add_get("/live/{key}", live)

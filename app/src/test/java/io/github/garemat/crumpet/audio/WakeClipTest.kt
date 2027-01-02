@@ -19,4 +19,15 @@ class WakeClipTest {
         chunk[0] = 0
         assertArrayEquals(byteArrayOf(44, 1), clip.take())
     }
+
+    @Test fun `a doubt waits for an answer, but not for ever`() {
+        var now = 0L
+        val doubt = Doubt { now }
+        now = 1700
+        assertEquals(null, doubt.settled())
+        now = 1900
+        assertEquals("better a beep for nothing than ignoring the user", true, doubt.settled())
+        doubt.answer = false
+        assertEquals(false, doubt.settled())
+    }
 }

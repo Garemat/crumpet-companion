@@ -82,7 +82,7 @@ fun InboxScreen(vm: InboxViewModel, onReply: (About) -> Unit) {
         }
         now?.items?.forEach { card ->
             key(card.id) {
-                Card(card, working = busy == card.id, fetched = fetched, enabled = busy == null) { button ->
+                Card(card, working = busy == card.id, fetched = fetched, enabled = busy == null, onPlay = { vm.play(card) }) { button ->
                     val link = button.link
                     when {
                         button.app != null -> vm.install(card, button.app)
@@ -121,7 +121,7 @@ fun InboxScreen(vm: InboxViewModel, onReply: (About) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Card(card: InboxCard, working: Boolean, fetched: Float?, enabled: Boolean, onPress: (InboxButton) -> Unit) {
+private fun Card(card: InboxCard, working: Boolean, fetched: Float?, enabled: Boolean, onPlay: () -> Unit, onPress: (InboxButton) -> Unit) {
     SoftCard {
         Text(card.title, color = Ink, style = MaterialTheme.typography.titleMedium)
         if (card.who.isNotBlank()) Text(card.who, color = Muted, fontSize = 14.sp)
@@ -129,6 +129,7 @@ private fun Card(card: InboxCard, working: Boolean, fetched: Float?, enabled: Bo
             Spacer(Modifier.height(10.dp))
             Text(card.about, color = Ink)
         }
+        if (card.sound) TextButton(onPlay) { Text("\u25B6  Play it", color = Green) }
         if (card.theirs.isNotBlank()) Words("They wrote", card.theirs, clip = true)
         // Never cut short: this is what goes out if the answer is yes.
         if (card.his.isNotBlank()) Words("Crumpet", card.his, clip = false)
