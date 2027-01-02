@@ -154,6 +154,10 @@ data class SpotifyLogin(val about: String = "", val page: String = "", val said:
 
 /** The Inbox (brain: core/inbox.py). The brain words the cards and picks the buttons; [stamp] goes back with a press,
  *  so nothing happens if the card has changed since it was drawn. */
+/** [called]: was his name really said? Only answered when asked (a brain that doesn't know about that leaves it out). */
+@Serializable
+data class Woke(val kept: Boolean = false, val called: Boolean? = null)
+
 @Serializable
 data class InboxState(
     val said: String = "", val items: List<InboxCard> = emptyList(), val switches: List<InboxSwitch> = emptyList(),
@@ -164,6 +168,7 @@ data class InboxState(
 data class InboxCard(
     val id: String, val title: String, val stamp: String, val who: String = "", val about: String = "",
     val theirs: String = "", val his: String = "", val why: String = "", val buttons: List<InboxButton> = emptyList(),
+    val sound: Boolean = false,  // there's a recording of the user to play
 )
 
 /** [input] set = ask for words first, starting from it; with [chat], in the chat, as a reply to the card. [link] set = open that instead. [app] set = fetch that app from him and install it. */

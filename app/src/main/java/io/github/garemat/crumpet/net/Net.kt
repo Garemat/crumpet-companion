@@ -29,6 +29,7 @@ import io.github.garemat.crumpet.data.PresenceBatch
 import io.github.garemat.crumpet.data.PresenceResult
 import io.github.garemat.crumpet.data.EarResult
 import io.github.garemat.crumpet.data.VoiceResult
+import io.github.garemat.crumpet.data.Woke
 import io.github.garemat.crumpet.geo.PresenceEvent
 import io.github.garemat.crumpet.ui.Upload
 import io.ktor.client.HttpClient
@@ -238,6 +239,13 @@ object Net {
             setBody(InboxPress(button.action, card.stamp, words))
         })
 
+    /** The recording a card asks about ([InboxCard.sound]), as a WAV. */
+    suspend fun inboxSound(base: String, token: String, card: String): ByteArray =
+        client.get("$base/admin/inbox/$card/sound") {
+            timeout { requestTimeoutMillis = 20_000 }
+            header("X-Crumpet-Token", token)
+        }.also { check(it.status.value == 200) }.body()
+
     suspend fun inboxSwitch(base: String, token: String, id: String, on: Boolean): InboxState =
         inboxAnswer(client.post("$base/admin/switch/$id") {
             timeout { requestTimeoutMillis = 15_000 }
@@ -368,13 +376,13 @@ object Net {
         }.also { check(it.status.value == 200) }.body()
 
     /** The few seconds that woke him, so the brain can work out what sets him off by mistake. It stays on the user's PC. */
-    suspend fun woke(base: String, token: String, pcm: ByteArray, how: String) {
-        client.post("$base/voice/woke?$how") {
+    suspend fun woke(base: String, token: String, pcm: ByteArray, how: String): Woke {
+        return client.post("$base/voice/woke?$how") {
             timeout { requestTimeoutMillis = 10_000; socketTimeoutMillis = 10_000; connectTimeoutMillis = 5_000 }
             header("X-Crumpet-Token", token)
             contentType(ContentType.Application.OctetStream)
             setBody(pcm)
-        }
+        }.also { check(it.status.value == 200) }.body()
     }
 
     /** The phone is unlocked now ([VoiceResult.needUnlock]); answers like [voice]. */

@@ -511,7 +511,7 @@ def use_it():
     shot("calendar")
     # The Inbox: one yes, and a switch.
     tab("Today")
-    box = see("3 things need a yes or no")
+    box = see("4 things need a yes or no")
     if check(box, "Today says what's waiting"):
         tap(box)
         check(see("Friday works for me"), "the Inbox shows the whole reply")
@@ -535,10 +535,14 @@ def use_it():
         sh("input", "keyevent", "4")
         launch()
         tab("Today")
-        tap(see("2 things need a yes or no"))
+        tap(see("3 things need a yes or no"))
         check([p[1] for p in brain()["pressed"]] == ["send", "live"], "trying it isn't releasing it")
         answer_card()
         tab("Inbox")
+        tap(scroll_to("Play it"))
+        check(wait_for(lambda: brain().get("played"), 8) and not see("couldn't get that recording", 1), "a card's recording plays")
+        tap(scroll_to("Water the lawn"))
+        check(see("Sent to Sam") and brain()["pressed"][-1] == ["hear-1", "second", ""], "and what was really said is one tap")
         switch = [b for _, kind, b in screen() if kind.endswith("Switch") or kind.endswith("CheckBox")] or [see("Chatting on Discord")]
         w = int(re.search(r"(\d+)x", sh("wm", "size"))[1])
         row = see("Chatting on Discord")

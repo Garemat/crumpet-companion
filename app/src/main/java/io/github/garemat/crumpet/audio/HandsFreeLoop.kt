@@ -46,6 +46,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
     private val talkOver = TalkOver()
     private val clip = WakeClip()
     private val overflow = Overflow()  // on everything read from the microphone, whoever is listening
+    private var doubt: Doubt? = null  // was he called at all?
     private var calledAgain = false  // the last capture ended with his name
     private var chirping: MediaPlayer? = null  // held, or it can be cleared away before it's heard
     private var notThem = false  // the last capture was given up: a show, or someone else
@@ -162,17 +163,17 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                 if (n == chunk.size) clip.add(chunk)  // as it was heard, to be able to see what went wrong
                 overflow.clean(chunk, n)
                 val woken = n == chunk.size && detector.accept(chunk, overflow.active)
-                if (woken) clip.send(context, detector.score, detector.loud)
+                if (woken) doubt = clip.send(context, detector.score, detector.loud)
                 if (woken || summoned) {
                     Log.d("VoiceTiming", if (woken) "wake detected" else "summoned")
                     summoned = false
                     dismissed = false
-                    _conversing.value = true
-                    onStart(woken, false)
-                    chirp()
+                    if (!woken) doubt = null
+                    if (doubt == null) begin(woken, aloud = true)
                     try {
                         converse(record, chunk, detector)  // the whole back-and-forth, until silence or "no follow up"
                     } finally {
+                        doubt = null
                         _conversing.value = false
                     }
                     detector.reset()
@@ -187,6 +188,22 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
             chirping = null
             _listening.value = false
         }
+    }
+
+    /** Let on that he's listening. */
+    private fun begin(woken: Boolean, aloud: Boolean) {
+        _conversing.value = true
+        onStart(woken, false)
+        if (aloud) chirp()
+    }
+
+    /** False once it's known that nobody called him. While that's [Doubt]ful nothing shows; [talking]: no beep over what they're saying. */
+    private fun reallyCalled(talking: Boolean): Boolean {
+        val said = (doubt ?: return true).settled() ?: return true
+        doubt = null
+        Log.d("VoiceTiming", if (said) "it was his name" else "nobody called")
+        if (said) begin(true, aloud = !talking)
+        return said
     }
 
     /** The mic goes unread for a whole turn, which leaves old audio (Crumpet's own voice) in its
@@ -219,6 +236,10 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
                 continue
             }
             called = false
+            while (doubt != null) {  // they'd finished before the answer came
+                if (!reallyCalled(talking = true)) return
+                Thread.sleep(20)
+            }
             VoiceSession.sendWav(context, wav)
             // Wait out the thinking WITHOUT touching the mic; once he speaks, listen for being cut off.
             var waitStart = SystemClock.elapsedRealtime()
@@ -335,7 +356,7 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
         record: AudioRecord, chunk: ShortArray, speechWaitMs: Long, before: Collection<ShortArray>? = null,
         called: Boolean = false, checking: EndCheck? = null, name: WakeWordDetector? = null,
     ): ByteArray? {
-        _listening.value = true
+        _listening.value = doubt == null
         val pcm = ByteArrayOutputStream()
         val started = SystemClock.elapsedRealtime()
         var heardSpeech = before != null
@@ -352,7 +373,8 @@ class HandsFreeLoop(private val context: Context, private val onStart: (wakeWord
         if (checking == null) VoiceSession.hearing("")
         try {
             while (running) {
-                if (dismissed) return null
+                if (dismissed || !reallyCalled(heardSpeech)) return null
+                if (doubt == null) _listening.value = true
                 val now = SystemClock.elapsedRealtime()
                 if (now - started > UTTERANCE_CAP_MS) break
                 if (!heardSpeech && now - started > speechWaitMs) return null

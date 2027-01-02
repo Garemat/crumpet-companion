@@ -3,6 +3,7 @@ package io.github.garemat.crumpet.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.garemat.crumpet.audio.TtsPlayer
 import io.github.garemat.crumpet.data.InboxButton
 import io.github.garemat.crumpet.data.InboxCard
 import io.github.garemat.crumpet.data.InboxState
@@ -69,6 +70,12 @@ class InboxViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** What the user said, as it was recorded. */
+    fun play(card: InboxCard) = viewModelScope.launch {
+        val sound = attempt { base, token -> Net.inboxSound(base, token, card.id) }
+        if (sound == null) _said.value = "I couldn't get that recording." else TtsPlayer.play(getApplication(), sound) {}
+    }
+
     fun cantOpen() { _said.value = "This version of the app can't open that. Look for an update in Settings." }
 
     fun clearSaid() { _said.value = null }
@@ -92,7 +99,7 @@ class InboxViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun attempt(call: suspend (String, String) -> InboxState): InboxState? = try {
+    private suspend fun <T> attempt(call: suspend (String, String) -> T): T? = try {
         val (base, token, _) = prefs.config()
         if (base.isBlank() || token.isBlank()) null else call(base, token)
     } catch (e: CancellationException) {

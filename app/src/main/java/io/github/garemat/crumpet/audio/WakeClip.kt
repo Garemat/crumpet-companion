@@ -2,6 +2,7 @@ package io.github.garemat.crumpet.audio
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.SystemClock
 import io.github.garemat.crumpet.data.Prefs
 import io.github.garemat.crumpet.net.Net
 import kotlinx.coroutines.CoroutineScope
@@ -34,20 +35,40 @@ class WakeClip(private val chunks: Int = 38) {  // 3 s
         return out
     }
 
-    fun send(context: Context, score: Float, loud: Boolean) {
+    /** When the wake word wasn't [SURE], the brain is asked whether his name is in it: see [Doubt]. Null if there's none to settle. */
+    fun send(context: Context, score: Float, loud: Boolean): Doubt? {
+        val doubt = if (score < SURE) Doubt() else null
         val app = context.applicationContext
         val playing = runCatching { app.getSystemService(AudioManager::class.java).isMusicActive }.getOrDefault(false)
         val pcm = take()
-        val how = String.format(Locale.ROOT, "score=%.2f&playing=%d&loud=%d", score, if (playing) 1 else 0, if (loud) 1 else 0)
+        val how = String.format(Locale.ROOT, "score=%.2f&playing=%d&loud=%d%s", score, if (playing) 1 else 0, if (loud) 1 else 0, if (doubt != null) "&ask=1" else "")
         scope.launch {
             runCatching {
                 val (base, token, _) = Prefs(app).config()
-                if (base.isNotBlank()) Net.woke(base, token, pcm, how)
-            }  // out of reach: it's only for learning from, so let it go
+                val said = if (base.isNotBlank()) Net.woke(base, token, pcm, how).called else null
+                doubt?.answer = said ?: true
+            }.onFailure { doubt?.answer = true }  // out of reach: nobody to ask
         }
+        return doubt
     }
 
+    companion object {
+        /** Of a week's false alarms, six in seven scored less; of his real calls, one in four. */
+        const val SURE = 0.85f
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    }
+}
+
+/** He's listening, but the wake word was in two minds, so there's no sound and nothing on the screen until the brain says it was his name. Too long
+ *  without an answer and it counts as a yes: a beep for nothing is better than ignoring the user. */
+class Doubt(private val now: () -> Long = SystemClock::elapsedRealtime) {
+    private val since = now()
+    @Volatile var answer: Boolean? = null
+
+    /** Null while it isn't known. */
+    fun settled(): Boolean? = answer ?: if (now() - since > WAIT_MS) true else null
+
     private companion object {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        const val WAIT_MS = 1800L
     }
 }
