@@ -1,6 +1,6 @@
 """The release check: install the app on a virtual phone, use it like a person would, and fail if anything is off.
 
-    python smoke/check.py --apk new.apk --package io.github.garemat.crumpet [--over previous.apk] [--serial emulator-5554]
+    python smoke/check.py --apk new.apk --package io.github.garemat.crumpet [--over previous.apk] [--serial emulator-5554] [--part chat]
 
 With --over, the previous version is installed and paired first and the new one goes on top, as it does on the real phone.
 Screenshots land in smoke/shots. It can't judge the microphone, the wake word, battery use or GrapheneOS."""
@@ -407,9 +407,9 @@ def picture():
         check(see("Image from Crumpet"), "and closing it leads back to the chat")
 
 
-def use_it():
+def chat():
+    """Today, the chat, and him filling the screen."""
     check(not see("isn't responding", 0), "it isn't frozen")
-    first = process()
     check(see("Dentist"), "Today shows the calendar")
     check(see("free till lunch"), "Today shows his last message")
     check(not see("**", 0), "Today shows it without stray asterisks")
@@ -505,6 +505,12 @@ def use_it():
         sh("input", "keyevent", "4")
         check(see("Full-screen Crumpet", 8), "and back leads to the chat")
 
+
+def inbox():
+    """The calendar, and everything that waits for a yes."""
+    if sh("ls", "/sdcard/Download").count("garden") < 2:  # the chat's part leaves two; on a phone of its own, get them here
+        tab("Chat")
+        picture()
     tab("Today")
     tap(see("Dentist"))
     check(see("+ Add"), "tapping the next event opens the calendar")
@@ -550,13 +556,9 @@ def use_it():
         time.sleep(1)
         check(brain()["discord"] is False, "the Discord switch works")
 
-    check(process() == first, "it's still the same run of the app")
-    alarms()
-    first = process()  # Android restarts it when the check takes a permission away
-    texts()
-    work_calendar()
-    lock_face()
 
+def today():
+    """What Today leads to: health, transcripts, and what he knows."""
     tab("Today")
     tap(scroll_to("steps"))
     check(see("Nutrition"), "tapping the health figures opens Health")
@@ -630,6 +632,10 @@ def use_it():
         tap(see("Undo"))
         check(see("banjo"), "and brought back")
 
+
+def set_up():
+    """Settings, what Android has to allow, messages, updates, and rough handling."""
+    first = process()
     settings()
     check(see("Connected"), "Settings says it's connected")
     shot("settings")
@@ -743,7 +749,7 @@ def use_it():
     sh("am", "force-stop", PACKAGE)
     before = len(brain()["tokens"])
     launch()
-    check(see("The garden plan"), "it opens again from cold, on his latest message")
+    check(see("The garden plan" if brain()["offered"] else "free till lunch"), "it opens again from cold, on his latest message")
     for _ in range(20):
         if len(brain()["tokens"]) > before:
             break
@@ -811,6 +817,18 @@ def send_files():
     shot("staged")
     tap(see("Send", 4))
     check(see("On it, with your picture.", 10) and len(brain()["attached"]["files"]) == 1, "and the other is sent, with no words needed")
+
+
+# Each can go on a phone of its own, side by side on GitHub: a third of the time, and the same checks. They take about as long as each other.
+PARTS = dict(chat=(chat,), inbox=(inbox, texts, work_calendar, lock_face), today=(alarms, today), settings=(set_up,))
+
+
+def use_it(part):
+    for step in PARTS[part] if part else [step for steps in PARTS.values() for step in steps]:
+        before = process()
+        step()
+        if step not in (alarms, set_up):  # Android restarts it when the first takes a permission away; the second does worse, and looks for itself
+            check(before and process() == before, f"it's still the same run of the app ({step.__name__})")
 
 
 def answer_card():
@@ -912,7 +930,7 @@ def main():
             check(wait_for(lambda: len(brain()["tokens"]) > before, 20), "it connects again after an update, without being opened")
             launch()
         tab("Today")
-        use_it()
+        use_it(args.part)
     except Exception as e:  # the script lost its way, which means the app wasn't where it should be
         check(False, f"the check got stuck: {type(e).__name__}: {e}")
     finally:
@@ -935,6 +953,7 @@ if __name__ == "__main__":
     ap.add_argument("--apk", required=True)
     ap.add_argument("--package", required=True)
     ap.add_argument("--over")
+    ap.add_argument("--part", choices=PARTS, help="only these; without it, all of them one after another")
     ap.add_argument("--serial", default="")
     ap.add_argument("--adb", default="adb")
     args = ap.parse_args()
