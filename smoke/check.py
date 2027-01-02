@@ -789,6 +789,11 @@ def send_files():
         return
     shot("attach")
     tap(see("Files", 2))
+    if not see("garden.png", 10):  # "Recent" leaves some out on a slow machine (GitHub's, 2027-01-02): go to the folder itself
+        shot("files-recent")
+        if roots := see("Show roots", 3):
+            tap(roots)
+            tap(see("Downloads", 5) or roots)
     if not check(see("garden.png", 20), "Files opens Android's files"):
         return shot("files")
     time.sleep(1.5)
