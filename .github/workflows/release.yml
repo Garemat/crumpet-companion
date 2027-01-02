@@ -120,6 +120,10 @@ jobs:
   # No secrets and no write access here: it runs other people's actions.
   check:
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [chat, inbox, today, settings]  # a phone each, side by side; all of them have to pass before it's released
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -153,13 +157,13 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: true
-          script: python smoke/check.py --apk app-release.apk --over previous.apk --package io.github.garemat.crumpet
+          script: python smoke/check.py --part ${{ matrix.part }} --apk app-release.apk --over previous.apk --package io.github.garemat.crumpet
 
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: smoke/shots
           retention-days: 14
 

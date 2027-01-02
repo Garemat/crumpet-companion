@@ -35,7 +35,7 @@ CARDS = [
     dict(id="hear-1", stamp="s4", title="What did you say here?", who="Friday, by voice", about="I heard it two ways.", sound=True,
          buttons=[dict(do="first", label="Water the lamp"), dict(do="second", label="Water the lawn"), dict(do="drop", label="Skip")]),
 ]
-seen = {"tokens": [], "messages": [], "about": [], "pressed": [], "discord": True, "sound": 0, "ended": 0, "renamed": []}
+seen = {"tokens": [], "messages": [], "about": [], "pressed": [], "discord": True, "sound": 0, "ended": 0, "renamed": [], "offered": False}
 
 
 phones, answers = [], {}
@@ -176,6 +176,7 @@ async def live(request):
 
 async def offer(_):
     """Send the phone a picture, as he does with a chart or an app's screens."""
+    seen["offered"] = True
     for ws in phones:
         if not ws.closed:
             await ws.send_json(dict(type="file", id="pic-1", name="garden.png", mime="image/png", caption="The garden plan"))

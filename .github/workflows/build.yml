@@ -6,6 +6,9 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,11 +27,30 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest
+      - name: Unit tests, and the apps
+        run: ./gradlew --parallel :app:testDebugUnitTest :app:assembleDebug :chatapp:assembleDebug :hands:assembleDebug
 
-      - name: Assemble debug
-        run: ./gradlew :app:assembleDebug :chatapp:assembleDebug :hands:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            chatapp/build/outputs/apk/debug/chatapp-debug.apk
+          retention-days: 7
+
+  # Four phones side by side, each with a part of the check (PARTS in smoke/check.py).
+  phone:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [chat, inbox, today, settings]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
 
       - name: Let the virtual phone use the hardware
         run: |
@@ -46,12 +68,12 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: true
-          script: python smoke/check.py --apk app/build/outputs/apk/debug/app-debug.apk --package io.github.garemat.crumpet.test
+          script: python smoke/check.py --part ${{ matrix.part }} --apk app/build/outputs/apk/debug/app-debug.apk --package io.github.garemat.crumpet.test
 
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: smoke/shots
           retention-days: 14
