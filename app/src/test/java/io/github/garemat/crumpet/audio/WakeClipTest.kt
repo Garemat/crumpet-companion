@@ -23,9 +23,9 @@ class WakeClipTest {
     @Test fun `a doubt waits for an answer, but not for ever`() {
         var now = 0L
         val doubt = Doubt { now }
-        now = 1700
+        now = 2400
         assertEquals(null, doubt.settled())
-        now = 1900
+        now = 2600
         assertEquals("better a beep for nothing than ignoring the user", true, doubt.settled())
         doubt.answer = false
         assertEquals(false, doubt.settled())
